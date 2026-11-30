@@ -37,6 +37,11 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 #scan .skala{display:flex;justify-content:space-between;font-size:11px;color:#777}
 #scanErgebnis{margin-top:8px;font-size:15px;color:#222;font-weight:700}
 #scanDetail{font-size:13px;color:#555;margin-top:2px;white-space:pre-line}
+#scanListe{margin-top:8px;max-height:28vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#scanListe button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:#f3eeff;border-radius:10px;padding:10px;margin-bottom:6px;font-size:14px;color:#222}
+#scanListe .l-em{font-size:20px}
+#scanListe .l-tx{flex:1;min-width:0}
+#scanListe .l-s{font-size:12px;color:#666}
 #unten{left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;align-items:center}
 #knoepfe{display:flex;gap:10px;width:100%;max-width:520px}
 .kat{flex:1;border:0;border-radius:18px;padding:12px 4px;color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -96,6 +101,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
   <div class="skala"><span>0 m</span><span>5 km</span></div>
   <div id="scanErgebnis"></div>
   <div id="scanDetail"></div>
+  <div id="scanListe"></div>
 </div>
 
 <div id="sheet" class="overlay" hidden>
@@ -156,6 +162,7 @@ var scanWert = document.getElementById('scanWert');
 var scanRadiusText = document.getElementById('scanRadius');
 var scanErgebnis = document.getElementById('scanErgebnis');
 var scanDetail = document.getElementById('scanDetail');
+var scanListe = document.getElementById('scanListe');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -171,6 +178,8 @@ var sucheLaeuft = false;
 var meinPos = null;
 var scanAktiv = false;
 var scanKreis = null;
+var markerNachId = {};
+var listeSig = '';
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
 
@@ -518,18 +527,21 @@ function zeichne() {
   var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
   var n = aktive.length;
   kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
-  scanUpdate();
   var sig = aktive.map(function (s) { return s.id; }).join(',');
-  if (sig === letzteSig) return;
-  letzteSig = sig;
-  gruppe.clearLayers();
-  aktive.forEach(function (s) {
-    var box = document.createElement('div');
-    var m = L.marker([s.lat, s.lng], { icon: punktIcon(s.farbe) });
-    m.bindPopup(box, { maxWidth: 260 });
-    m.on('popupopen', function () { fuellePopup(box, s, m); });
-    m.addTo(gruppe);
-  });
+  if (sig !== letzteSig) {
+    letzteSig = sig;
+    gruppe.clearLayers();
+    markerNachId = {};
+    aktive.forEach(function (s) {
+      var box = document.createElement('div');
+      var m = L.marker([s.lat, s.lng], { icon: punktIcon(s.farbe) });
+      m.bindPopup(box, { maxWidth: 260, autoPanPaddingTopLeft: [10, 90], autoPanPaddingBottomRight: [10, 200] });
+      m.on('popupopen', function () { fuellePopup(box, s, m); });
+      markerNachId[s.id] = m;
+      m.addTo(gruppe);
+    });
+  }
+  scanUpdate();
 }
 
 /* ---------- Standort ---------- */
@@ -573,6 +585,11 @@ function abstandM(lat1, lng1, lat2, lng2) {
 }
 
 function scanUpdate() {
+  scanZeichne();
+  baueListe();
+}
+
+function scanZeichne() {
   if (!scanAktiv) return;
   var d = Number(scanRegler.value) || 0;
   var r = d / 2;
@@ -633,6 +650,56 @@ function scanUpdate() {
     '\nNächste Meldung: ' + formatM(naechste);
 }
 
+function geheZu(s) {
+  var m = markerNachId[s.id];
+  map.setView([s.lat, s.lng], 17);
+  if (m) m.openPopup();
+}
+
+function baueListe() {
+  if (!scanAktiv || !meinPos) return;
+  var r = (Number(scanRegler.value) || 0) / 2;
+  var jetzt = Date.now();
+  var items = [];
+  if (r > 0) {
+    sichtungen.forEach(function (s) {
+      if (s.ablaufMs <= jetzt) return;
+      var ab = abstandM(meinPos.lat, meinPos.lng, s.lat, s.lng);
+      if (ab <= r) items.push({ s: s, ab: ab });
+    });
+  }
+  items.sort(function (a, b) { return a.ab - b.ab; });
+  var sig = items.map(function (i) { return i.s.id + '|' + vorText(i.s.erstelltMs); }).join(',');
+  if (sig === listeSig) return;
+  listeSig = sig;
+  scanListe.innerHTML = '';
+  items.forEach(function (i) {
+    var s = i.s;
+    var k = KATEGORIEN[s.farbe];
+    var b = document.createElement('button');
+    b.type = 'button';
+    var em = document.createElement('span');
+    em.className = 'l-em';
+    em.textContent = k.emoji;
+    var tx = document.createElement('span');
+    tx.className = 'l-tx';
+    tx.textContent = k.kurz + ' · ' + formatM(i.ab) + ' entfernt';
+    var sub = document.createElement('div');
+    sub.className = 'l-s';
+    sub.textContent = vorText(s.erstelltMs);
+    tx.appendChild(sub);
+    b.appendChild(em);
+    b.appendChild(tx);
+    if (s.hatFoto) {
+      var f = document.createElement('span');
+      f.textContent = '📷';
+      b.appendChild(f);
+    }
+    b.addEventListener('click', function () { geheZu(s); });
+    scanListe.appendChild(b);
+  });
+}
+
 function scanPasseKarteAn() {
   if (scanKreis) {
     map.fitBounds(scanKreis.getBounds(), {
@@ -647,6 +714,7 @@ async function scanOeffnen() {
   scanAktiv = true;
   scanBtn.classList.add('an');
   scanBox.hidden = false;
+  listeSig = '';
   scanUpdate();
   try {
     var c = await holePosition();
@@ -785,7 +853,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nMit dem Knopf 🎯 kannst du prüfen, wie viele Meldungen in einem Umkreis um deinen Standort liegen.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nMit dem Knopf 🎯 kannst du prüfen, wie viele Meldungen in einem Umkreis um deinen Standort liegen. Tippe in der Liste auf eine Meldung, um zu ihr zu springen.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */

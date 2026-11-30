@@ -58,7 +58,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 
 <div id="sheet" class="overlay" hidden>
   <div id="sheet-box">
-    <h2>Etwas Blaues gesehen? 💙</h2>
+    <h2>Etwas Blaues gesehen? 🚨</h2>
     <p>Du kannst optional ein Foto hinzufügen. Es wird nur angezeigt, wenn jemand auf deinen Punkt tippt.</p>
     <label class="knopf2">
       <span id="fotoText">📷 Foto aufnehmen oder auswählen</span>
@@ -68,7 +68,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
       <img id="vorschauBild" alt="Vorschau">
       <button id="fotoWeg" class="link" type="button">Foto entfernen</button>
     </div>
-    <button id="senden" class="gross">💙 Jetzt melden</button>
+    <button id="senden" class="gross">🚨 Jetzt melden</button>
     <button id="abbrechen" class="klein">Abbrechen</button>
     <p class="warn">Bitte fotografiere keine Personen oder Kennzeichen.</p>
   </div>
@@ -299,7 +299,7 @@ function popupInhalt(s, marker) {
   box.className = 'pop';
   var t1 = document.createElement('div');
   t1.className = 'pop-t';
-  t1.textContent = 'Etwas Blaues gesehen 💙';
+  t1.textContent = 'Etwas Blaues gesehen 🚨';
   var t2 = document.createElement('div');
   t2.textContent = vorText(s.erstelltMs);
   var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
@@ -384,14 +384,14 @@ function knopfUpdate() {
   if (sendet) btn.textContent = 'Sende …';
   else if (!bereit) btn.textContent = 'Verbinde …';
   else if (r > 0) btn.textContent = 'Bitte warten (' + r + ' s)';
-  else btn.textContent = '💙 Ich sehe etwas Blaues';
+  else btn.textContent = '🚨 Ich sehe etwas Blaues';
 }
 
 function oeffneSheet() {
   if (sendet || restCooldown() > 0 || !bereit) return;
   fotoZuruecksetzen();
   sendeBtn.disabled = false;
-  sendeBtn.textContent = '💙 Jetzt melden';
+  sendeBtn.textContent = '🚨 Jetzt melden';
   abbrechenBtn.disabled = false;
   sheet.hidden = false;
 }
@@ -461,7 +461,7 @@ async function senden() {
   } finally {
     sendet = false;
     sendeBtn.disabled = false;
-    sendeBtn.textContent = '💙 Jetzt melden';
+    sendeBtn.textContent = '🚨 Jetzt melden';
     abbrechenBtn.disabled = false;
     knopfUpdate();
   }
@@ -490,7 +490,7 @@ function fuellePopup(box, s, marker) {
   box.innerHTML = '';
   var t1 = document.createElement('div');
   t1.className = 'pop-t';
-  t1.textContent = 'Etwas Blaues gesehen 💙';
+  t1.textContent = 'Etwas Blaues gesehen 🚨';
   var t2 = document.createElement('div');
   t2.textContent = vorText(s.erstelltMs);
   var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));

@@ -651,6 +651,7 @@ function scanZeichne() {
 }
 
 function geheZu(s) {
+  scanSchliessen();
   var m = markerNachId[s.id];
   map.setView([s.lat, s.lng], 17);
   if (m) m.openPopup();

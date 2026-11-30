@@ -473,7 +473,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
+alert('Blau-Melder\n\nWenndu den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */
@@ -485,6 +485,62 @@ holePosition().then(function (c) {
   zeigeIch(c.latitude, c.longitude);
   map.setView([c.latitude, c.longitude], 13);
 }).catch(function () {});
+  /* ---------- Korrektur: Foto-Fenster ---------- */
+function fuellePopup(box, s, marker) {
+  box.innerHTML = '';
+  var t1 = document.createElement('div');
+  t1.className = 'pop-t';
+  t1.textContent = 'Etwas Blaues gesehen 💙';
+  var t2 = document.createElement('div');
+  t2.textContent = vorText(s.erstelltMs);
+  var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
+  var t3 = document.createElement('div');
+  t3.className = 'pop-k';
+  t3.textContent = 'Verschwindet in ca. ' + rest + ' Min.';
+  box.className = 'pop';
+  box.appendChild(t1);
+  box.appendChild(t2);
+  box.appendChild(t3);
+  if (s.hatFoto) {
+    var info = document.createElement('div');
+    info.className = 'pop-k';
+    info.textContent = 'Foto wird geladen …';
+    var img = document.createElement('img');
+    img.className = 'pop-img';
+    img.hidden = true;
+    box.appendChild(info);
+    box.appendChild(img);
+    holeFoto(s.id).then(function (d) {
+      img.onload = function () {
+        info.hidden = true;
+        img.hidden = false;
+        if (marker.getPopup()) marker.getPopup().update();
+      };
+      img.src = d;
+    }).catch(function () {
+      info.textContent = 'Foto konnte nicht geladen werden.';
+      if (marker.getPopup()) marker.getPopup().update();
+    });
+  }
+}
+
+function zeichne() {
+  var jetzt = Date.now();
+  var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
+  var n = aktive.length;
+  kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
+  var sig = aktive.map(function (s) { return s.id; }).join(',');
+  if (sig === letzteSig) return;
+  letzteSig = sig;
+  gruppe.clearLayers();
+  aktive.forEach(function (s) {
+    var box = document.createElement('div');
+    var m = L.marker([s.lat, s.lng], { icon: blauIcon });
+    m.bindPopup(box, { maxWidth: 260 });
+    m.on('popupopen', function () { fuellePopup(box, s, m); });
+    m.addTo(gruppe);
+  });
+}
 </script>
 </body>
 </html>

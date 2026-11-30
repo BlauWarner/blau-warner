@@ -25,6 +25,18 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 .rund{width:52px;height:52px;border-radius:50%;background:#fff;border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
 #standort{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
 #info{bottom:calc(env(safe-area-inset-bottom,0px) + 224px);font-weight:700;color:#1a3a8a;font-size:20px}
+#scanBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 288px)}
+#scanBtn.an{background:#7a3cff;color:#fff}
+#scan{left:16px;right:84px;max-width:420px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);background:rgba(255,255,255,.97);border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:12px 14px}
+#scan .zeile{display:flex;justify-content:space-between;align-items:center}
+#scan h3{margin:0;font-size:15px;color:#4b2aa8}
+#scanZu{border:0;background:none;font-size:18px;color:#666;padding:4px 8px}
+#scanWert{font-size:20px;font-weight:700;color:#222;margin-top:6px}
+#scanRadius{font-size:12px;color:#666;margin-bottom:4px}
+#scanRegler{width:100%;margin:8px 0 2px;accent-color:#7a3cff}
+#scan .skala{display:flex;justify-content:space-between;font-size:11px;color:#777}
+#scanErgebnis{margin-top:8px;font-size:15px;color:#222;font-weight:700}
+#scanDetail{font-size:13px;color:#555;margin-top:2px;white-space:pre-line}
 #unten{left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;align-items:center}
 #knoepfe{display:flex;gap:10px;width:100%;max-width:520px}
 .kat{flex:1;border:0;border-radius:18px;padding:12px 4px;color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -65,11 +77,25 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 
 <div id="kopf" class="overlay">Lade …</div>
 <div id="fehler" class="overlay" hidden></div>
+<button id="scanBtn" class="overlay rund" aria-label="Umkreis prüfen">🎯</button>
 <button id="info" class="overlay rund" aria-label="Info">i</button>
 <button id="standort" class="overlay rund" aria-label="Mein Standort">📍</button>
 <div id="unten" class="overlay">
   <div id="knoepfe"></div>
   <div id="hinweis">Deine Meldung ist 30 Minuten für alle sichtbar.</div>
+</div>
+
+<div id="scan" class="overlay" hidden>
+  <div class="zeile">
+    <h3>🎯 Umkreis prüfen</h3>
+    <button id="scanZu" type="button" aria-label="Schließen">✕</button>
+  </div>
+  <div id="scanWert">Größe: 2,0 km</div>
+  <div id="scanRadius"></div>
+  <input id="scanRegler" type="range" min="0" max="5000" step="100" value="2000" aria-label="Größe des Umkreises">
+  <div class="skala"><span>0 m</span><span>5 km</span></div>
+  <div id="scanErgebnis"></div>
+  <div id="scanDetail"></div>
 </div>
 
 <div id="sheet" class="overlay" hidden>
@@ -123,6 +149,13 @@ var abbrechenBtn = document.getElementById('abbrechen');
 var sucheForm = document.getElementById('suche');
 var sucheText = document.getElementById('sucheText');
 var ergebnisse = document.getElementById('ergebnisse');
+var scanBtn = document.getElementById('scanBtn');
+var scanBox = document.getElementById('scan');
+var scanRegler = document.getElementById('scanRegler');
+var scanWert = document.getElementById('scanWert');
+var scanRadiusText = document.getElementById('scanRadius');
+var scanErgebnis = document.getElementById('scanErgebnis');
+var scanDetail = document.getElementById('scanDetail');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -135,6 +168,9 @@ var fotoCache = {};
 var aktuelleKat = 'blau';
 var sucheMarker = null;
 var sucheLaeuft = false;
+var meinPos = null;
+var scanAktiv = false;
+var scanKreis = null;
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
 
@@ -185,8 +221,10 @@ function punktIcon(key) {
 }
 
 function zeigeIch(lat, lng) {
+  meinPos = { lat: lat, lng: lng };
   if (ichMarker) { ichMarker.setLatLng([lat, lng]); }
   else { ichMarker = L.marker([lat, lng], { icon: ichIcon, interactive: false, keyboard: false }).addTo(map); }
+  scanUpdate();
 }
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -480,6 +518,7 @@ function zeichne() {
   var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
   var n = aktive.length;
   kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
+  scanUpdate();
   var sig = aktive.map(function (s) { return s.id; }).join(',');
   if (sig === letzteSig) return;
   letzteSig = sig;
@@ -516,6 +555,123 @@ async function zumStandort() {
     map.setView([c.latitude, c.longitude], 14);
   } catch (e) { alert(e.message); }
 }
+
+/* ---------- Umkreis prüfen ---------- */
+function formatM(m) {
+  if (m < 1000) return Math.round(m) + ' m';
+  return (m / 1000).toFixed(1).replace('.', ',') + ' km';
+}
+
+function abstandM(lat1, lng1, lat2, lng2) {
+  var R = 6371000;
+  var rad = Math.PI / 180;
+  var dLat = (lat2 - lat1) * rad;
+  var dLng = (lng2 - lng1) * rad;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function scanUpdate() {
+  if (!scanAktiv) return;
+  var d = Number(scanRegler.value) || 0;
+  var r = d / 2;
+  scanWert.textContent = 'Größe: ' + formatM(d);
+  scanRadiusText.textContent = d === 0
+    ? 'Zieh den Punkt, um den Umkreis einzustellen.'
+    : 'Radius ' + formatM(r) + ' in jede Richtung um dich';
+
+  if (!meinPos) {
+    scanErgebnis.textContent = 'Dein Standort wird gesucht …';
+    scanDetail.textContent = '';
+    return;
+  }
+
+  if (r > 0) {
+    if (!scanKreis) {
+      scanKreis = L.circle([meinPos.lat, meinPos.lng], {
+        radius: r, color: '#7a3cff', weight: 2, fillColor: '#7a3cff', fillOpacity: 0.1, interactive: false
+      }).addTo(map);
+    } else {
+      scanKreis.setLatLng([meinPos.lat, meinPos.lng]);
+      scanKreis.setRadius(r);
+    }
+  } else if (scanKreis) {
+    map.removeLayer(scanKreis);
+    scanKreis = null;
+  }
+
+  if (r <= 0) {
+    scanErgebnis.textContent = 'Noch kein Umkreis eingestellt.';
+    scanDetail.textContent = '';
+    return;
+  }
+
+  var jetzt = Date.now();
+  var anzahl = {};
+  KATEGORIE_REIHENFOLGE.forEach(function (k) { anzahl[k] = 0; });
+  var gesamt = 0;
+  var naechste = null;
+  sichtungen.forEach(function (s) {
+    if (s.ablaufMs <= jetzt) return;
+    var ab = abstandM(meinPos.lat, meinPos.lng, s.lat, s.lng);
+    if (ab <= r) {
+      gesamt++;
+      anzahl[s.farbe]++;
+      if (naechste === null || ab < naechste) naechste = ab;
+    }
+  });
+
+  if (gesamt === 0) {
+    scanErgebnis.textContent = 'Keine Meldungen im Umkreis';
+    scanDetail.textContent = '';
+    return;
+  }
+  scanErgebnis.textContent = gesamt === 1 ? '1 Meldung im Umkreis' : gesamt + ' Meldungen im Umkreis';
+  scanDetail.textContent =
+    KATEGORIE_REIHENFOLGE.map(function (k) { return KATEGORIEN[k].emoji + ' ' + anzahl[k]; }).join('   ') +
+    '\nNächste Meldung: ' + formatM(naechste);
+}
+
+function scanPasseKarteAn() {
+  if (scanKreis) {
+    map.fitBounds(scanKreis.getBounds(), {
+      paddingTopLeft: [30, 90],
+      paddingBottomRight: [30, 260],
+      maxZoom: 17
+    });
+  }
+}
+
+async function scanOeffnen() {
+  scanAktiv = true;
+  scanBtn.classList.add('an');
+  scanBox.hidden = false;
+  scanUpdate();
+  try {
+    var c = await holePosition();
+    zeigeIch(c.latitude, c.longitude);
+  } catch (e) {
+    if (!meinPos) alert(e.message);
+  }
+  if (!scanAktiv) return;
+  scanUpdate();
+  scanPasseKarteAn();
+}
+
+function scanSchliessen() {
+  scanAktiv = false;
+  scanBtn.classList.remove('an');
+  scanBox.hidden = true;
+  if (scanKreis) { map.removeLayer(scanKreis); scanKreis = null; }
+}
+
+scanBtn.addEventListener('click', function () {
+  if (scanAktiv) scanSchliessen(); else scanOeffnen();
+});
+document.getElementById('scanZu').addEventListener('click', scanSchliessen);
+scanRegler.addEventListener('input', scanUpdate);
+scanRegler.addEventListener('change', scanPasseKarteAn);
 
 /* ---------- Melden ---------- */
 function restCooldown() {
@@ -629,7 +785,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nMit dem Knopf 🎯 kannst du prüfen, wie viele Meldungen in einem Umkreis um deinen Standort liegen.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */

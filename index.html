@@ -541,6 +541,120 @@ function zeichne() {
     m.addTo(gruppe);
   });
 }
+  /* ---------- Ortssuche ---------- */
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    '#suche{top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;right:16px;max-width:520px;margin:0 auto;display:flex;gap:8px}' +
+    '#suche input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;font-size:16px;background:rgba(255,255,255,.97);box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none}' +
+    '#suche button{width:46px;border:0;border-radius:14px;background:#1E6FFF;color:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:0}' +
+    '#ergebnisse{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow-y:auto;max-height:50%;z-index:2500}' +
+    '#ergebnisse button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:12px 14px;font-size:14px;color:#222;border-bottom:1px solid #eee}' +
+    '#ergebnisse .leer{padding:12px 14px;font-size:14px;color:#666}' +
+    '#kopf{top:calc(env(safe-area-inset-top,0px) + 66px)}' +
+    '#fehler{top:calc(env(safe-area-inset-top,0px) + 112px)}' +
+    '.suchpin{font-size:30px;line-height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}';
+  document.head.appendChild(css);
+
+  var form = document.createElement('form');
+  form.id = 'suche';
+  form.className = 'overlay';
+  form.setAttribute('autocomplete', 'off');
+  var eingabe = document.createElement('input');
+  eingabe.type = 'search';
+  eingabe.placeholder = 'Ort suchen …';
+  eingabe.setAttribute('enterkeyhint', 'search');
+  eingabe.setAttribute('aria-label', 'Ort suchen');
+  var suchKnopf = document.createElement('button');
+  suchKnopf.type = 'submit';
+  suchKnopf.textContent = '🔍';
+  suchKnopf.setAttribute('aria-label', 'Suchen');
+  form.appendChild(eingabe);
+  form.appendChild(suchKnopf);
+
+  var liste = document.createElement('div');
+  liste.id = 'ergebnisse';
+  liste.className = 'overlay';
+  liste.hidden = true;
+
+  document.body.appendChild(form);
+  document.body.appendChild(liste);
+
+  var sucheIcon = L.divIcon({ className: '', html: '<div class="suchpin">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] });
+  var sucheMarker = null;
+  var laeuft = false;
+
+  function entferneMarker() {
+    if (sucheMarker) { map.removeLayer(sucheMarker); sucheMarker = null; }
+  }
+
+  function zeigeInfo(text) {
+    liste.innerHTML = '';
+    var d = document.createElement('div');
+    d.className = 'leer';
+    d.textContent = text;
+    liste.appendChild(d);
+    liste.hidden = false;
+  }
+
+  function waehleOrt(r) {
+    liste.hidden = true;
+    eingabe.blur();
+    var lat = Number(r.lat), lng = Number(r.lon);
+    entferneMarker();
+    sucheMarker = L.marker([lat, lng], { icon: sucheIcon, keyboard: false }).addTo(map);
+    sucheMarker.bindTooltip(String(r.display_name).split(',')[0], { permanent: true, direction: 'top', offset: [0, -30] });
+    if (r.boundingbox && r.boundingbox.length === 4) {
+      var b = r.boundingbox.map(Number);
+      map.fitBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 16, padding: [20, 20] });
+    } else {
+      map.setView([lat, lng], 14);
+    }
+  }
+
+  function zeigeErgebnisse(treffer) {
+    if (!Array.isArray(treffer) || treffer.length === 0) { zeigeInfo('Nichts gefunden.'); return; }
+    if (treffer.length === 1) { waehleOrt(treffer[0]); return; }
+    liste.innerHTML = '';
+    treffer.forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = r.display_name;
+      b.addEventListener('click', function () { waehleOrt(r); });
+      liste.appendChild(b);
+    });
+    liste.hidden = false;
+  }
+
+  async function suche(text) {
+    text = text.trim();
+    if (text.length < 2 || laeuft) return;
+    laeuft = true;
+    zeigeInfo('Suche …');
+    try {
+      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(text);
+      var res = await fetch(url);
+      if (!res.ok) throw new Error('Fehler ' + res.status);
+      zeigeErgebnisse(await res.json());
+    } catch (e) {
+      zeigeInfo('Die Suche ist gerade nicht möglich.');
+    } finally {
+      setTimeout(function () { laeuft = false; }, 1000);
+    }
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    suche(eingabe.value);
+  });
+  eingabe.addEventListener('input', function () {
+    if (!eingabe.value.trim()) { liste.hidden = true; entferneMarker(); }
+  });
+  map.on('click', function () {
+    liste.hidden = true;
+    eingabe.blur();
+  });
+})();
 </script>
 </body>
 </html>

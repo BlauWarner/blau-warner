@@ -179,6 +179,8 @@ var PROJECT_ID = 'blau-melder';
 var GUELTIGKEIT_MINUTEN = 30;
 var COOLDOWN_SEKUNDEN = 60;
 var MAX_FOTO_ZEICHEN = 230000;
+/* Wie oft die App nach neuen Meldungen fragt (in Sekunden): */
+var ABFRAGE_SEKUNDEN = 30;
 
 var DB = 'projects/' + PROJECT_ID + '/databases/(default)/documents';
 var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
@@ -233,6 +235,8 @@ var markerNachId = {};
 var listeSig = '';
 var stimmeLaeuft = false;
 var zieheZurueck = false;
+var ladeLaeuft = false;
+var ladeNochmal = false;
 var warnOffen = false;
 var warnKreis = null;
 var warnEinst = { an: false, d: 1000 };
@@ -564,6 +568,8 @@ async function ladeStimmen(n) {
 }
 
 async function laden() {
+  if (ladeLaeuft) { ladeNochmal = true; return; }
+  ladeLaeuft = true;
   try {
     var n = await holeNutzer();
     var pS = post(DOCS + ':runQuery', {
@@ -606,6 +612,9 @@ async function laden() {
     knopfUpdate();
   } catch (e) {
     zeigeFehler('Verbindungsproblem: ' + e.message);
+  } finally {
+    ladeLaeuft = false;
+    if (ladeNochmal) { ladeNochmal = false; laden(); }
   }
 }
 
@@ -644,6 +653,7 @@ async function stimme(s, wert, box, marker) {
     e.meine = wert;
     fuellePopup(box, s, marker);
     zeichne();
+    laden();
   } catch (err) {
     var text = /permission/i.test(err.message)
       ? 'Die Stimme wurde abgelehnt. Vielleicht hast du schon abgestimmt.'
@@ -964,6 +974,7 @@ async function scanOeffnen() {
   scanBox.hidden = false;
   listeSig = '';
   scanUpdate();
+  laden();
   try {
     var c = await holePosition();
     zeigeIch(c.latitude, c.longitude);
@@ -1031,6 +1042,7 @@ async function warnOeffnen() {
   warnOffen = true;
   warnBox.hidden = false;
   warnZeichne();
+  laden();
   try {
     var c = await holePosition();
     zeigeIch(c.latitude, c.longitude);
@@ -1222,10 +1234,17 @@ document.getElementById('info').addEventListener('click', function () {
 });
 
 /* ---------- Start ---------- */
+function ladenWennSichtbar() {
+  if (!document.hidden) laden();
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) { laden(); zeichne(); }
+});
+
 knopfUpdate();
 warnZeichne();
 laden();
-setInterval(laden, 10000);
+setInterval(ladenWennSichtbar, ABFRAGE_SEKUNDEN * 1000);
 setInterval(zeichne, 15000);
 setInterval(knopfUpdate, 1000);
 if (warnEinst.an) starteWatch();

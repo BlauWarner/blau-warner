@@ -91,6 +91,9 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 .pop-v{display:flex;gap:6px;margin-top:8px}
 .pop-v button{flex:1;border:0;border-radius:10px;padding:8px 4px;font-size:13px;font-weight:700;background:var(--liste);color:var(--text)}
 .pop-v button:disabled{opacity:.5}
+.pop-r{display:block;width:100%;margin-top:8px;border:0;border-radius:10px;padding:8px;font-size:13px;font-weight:700;background:#ffe3e3;color:#a40000}
+.pop-r:disabled{opacity:.5}
+.dunkel .pop-r{background:#4a2020;color:#ffb4b4}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -165,8 +168,8 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 <script>
 /* Hier kannst du Emojis, Farben und Namen ändern: */
 var KATEGORIEN = {
-  blau:  { name: 'Blaues', emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
-  gruen: { name: 'Grünes', emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
+  blau:  { name: 'Blaues',  emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
+  gruen: { name: 'Grünes',  emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
   gelb:  { name: 'Gelbes',  emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
 };
 var KATEGORIE_REIHENFOLGE = ['blau', 'gruen', 'gelb'];
@@ -229,6 +232,7 @@ var scanKreis = null;
 var markerNachId = {};
 var listeSig = '';
 var stimmeLaeuft = false;
+var zieheZurueck = false;
 var warnOffen = false;
 var warnKreis = null;
 var warnEinst = { an: false, d: 1000 };
@@ -651,6 +655,36 @@ async function stimme(s, wert, box, marker) {
   }
 }
 
+/* ---------- Eigene Meldung zurückziehen ---------- */
+async function zurueckziehen(s, btn) {
+  if (zieheZurueck) return;
+  if (!confirm('Willst du deine Meldung wirklich zurückziehen? Sie verschwindet dann für alle.')) return;
+  zieheZurueck = true;
+  btn.disabled = true;
+  try {
+    var n = await holeNutzer();
+    var writes = [{ delete: DB + '/sichtungen/' + s.id }];
+    if (s.hatFoto) writes.push({ delete: DB + '/fotos/' + s.id });
+    await post(DOCS + ':commit', { writes: writes }, n.idToken);
+    sichtungen = sichtungen.filter(function (x) { return x.id !== s.id; });
+    delete fotoCache[s.id];
+    letzteMeldung = 0;
+    try { localStorage.setItem('blau_letzte', '0'); } catch (e) {}
+    map.closePopup();
+    zeichne();
+    knopfUpdate();
+    laden();
+  } catch (err) {
+    var text = /permission/i.test(err.message)
+      ? 'Das Zurückziehen wurde abgelehnt. Wurden die neuen Firebase-Regeln veröffentlicht?'
+      : err.message;
+    alert('Hat nicht geklappt: ' + text);
+    btn.disabled = false;
+  } finally {
+    zieheZurueck = false;
+  }
+}
+
 function fuellePopup(box, s, marker) {
   while (box.firstChild) box.removeChild(box.firstChild);
   box.className = 'pop';
@@ -700,6 +734,12 @@ function fuellePopup(box, s, marker) {
     e1.className = 'pop-k';
     e1.textContent = 'Das ist deine Meldung.';
     box.appendChild(e1);
+    var rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'pop-r';
+    rb.textContent = '↩️ Meldung zurückziehen';
+    rb.addEventListener('click', function () { zurueckziehen(s, rb); });
+    box.appendChild(rb);
   } else if (v.meine) {
     var e2 = document.createElement('div');
     e2.className = 'pop-k';
@@ -1178,7 +1218,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher.\n\n🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen.\n\n🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */

@@ -14,17 +14,26 @@
 html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 #map{position:absolute;top:0;left:0;right:0;bottom:0}
 .overlay{position:absolute;z-index:2000}
-#kopf{top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1a3a8a;font-weight:600;font-size:15px;padding:10px 18px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
-#fehler{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;background:#ffe3e3;color:#a40000;font-size:13px;padding:10px;border-radius:12px}
+#suche{top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;right:16px;max-width:520px;margin:0 auto;display:flex;gap:8px}
+#suche input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;font-size:16px;background:rgba(255,255,255,.97);box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none}
+#suche button{width:46px;border:0;border-radius:14px;background:#1E6FFF;color:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:0}
+#ergebnisse{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow-y:auto;max-height:50%;z-index:2500}
+#ergebnisse button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:12px 14px;font-size:14px;color:#222;border-bottom:1px solid #eee}
+#ergebnisse .leer{padding:12px 14px;font-size:14px;color:#666}
+#kopf{top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1a3a8a;font-weight:600;font-size:15px;padding:8px 16px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+#fehler{top:calc(env(safe-area-inset-top,0px) + 112px);left:16px;right:16px;background:#ffe3e3;color:#a40000;font-size:13px;padding:10px;border-radius:12px}
 .rund{width:52px;height:52px;border-radius:50%;background:#fff;border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
-#standort{bottom:calc(env(safe-area-inset-bottom,0px) + 150px)}
-#info{bottom:calc(env(safe-area-inset-bottom,0px) + 214px);font-weight:700;color:#1a3a8a;font-size:20px}
+#standort{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
+#info{bottom:calc(env(safe-area-inset-bottom,0px) + 224px);font-weight:700;color:#1a3a8a;font-size:20px}
 #unten{left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;align-items:center}
-#melden{width:100%;max-width:520px;background:#1E6FFF;color:#fff;border:0;border-radius:18px;padding:18px;font-size:18px;font-weight:700;box-shadow:0 4px 12px rgba(30,111,255,.45)}
-#melden:disabled{background:#8fb4ff}
+#knoepfe{display:flex;gap:10px;width:100%;max-width:520px}
+.kat{flex:1;border:0;border-radius:18px;padding:12px 4px;color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;gap:2px}
+.kat .em{font-size:26px;line-height:1.1}
+.kat:disabled{opacity:.55}
 #hinweis{margin-top:8px;font-size:12px;color:#333;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:10px;text-align:center}
-.blau{width:22px;height:22px;border-radius:50%;background:#1E6FFF;border:3px solid #fff;box-shadow:0 0 0 2px #1E6FFF55,0 2px 6px #0006}
+.punkt{width:22px;height:22px;border-radius:50%;border:3px solid #fff}
 .ich{width:16px;height:16px;border-radius:50%;background:#34a853;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+.suchpin{font-size:30px;line-height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #sheet{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:3000}
 #sheet-box{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;max-height:100%;overflow:auto}
 #sheet-box h2{margin:0 0 6px;font-size:20px;color:#1a3a8a}
@@ -34,8 +43,8 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 #vorschau{margin-bottom:12px}
 #vorschau img{display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 auto 8px}
 .link{background:none;border:0;color:#a40000;font-size:14px;padding:6px}
-.gross{width:100%;background:#1E6FFF;color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:700}
-.gross:disabled{background:#8fb4ff}
+.gross{width:100%;color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:700}
+.gross:disabled{opacity:.6}
 .klein{width:100%;background:none;border:0;color:#555;font-size:15px;padding:12px;margin-top:4px}
 .warn{font-size:12px;color:#777;margin:10px 0 0}
 .pop{font-size:14px;line-height:1.4;min-width:180px}
@@ -47,18 +56,25 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 </head>
 <body>
 <div id="map"></div>
+
+<form id="suche" class="overlay" autocomplete="off">
+  <input id="sucheText" type="search" placeholder="Ort suchen …" enterkeyhint="search" aria-label="Ort suchen">
+  <button type="submit" aria-label="Suchen">🔍</button>
+</form>
+<div id="ergebnisse" class="overlay" hidden></div>
+
 <div id="kopf" class="overlay">Lade …</div>
 <div id="fehler" class="overlay" hidden></div>
 <button id="info" class="overlay rund" aria-label="Info">i</button>
 <button id="standort" class="overlay rund" aria-label="Mein Standort">📍</button>
 <div id="unten" class="overlay">
-  <button id="melden" disabled>Verbinde …</button>
+  <div id="knoepfe"></div>
   <div id="hinweis">Deine Meldung ist 30 Minuten für alle sichtbar.</div>
 </div>
 
 <div id="sheet" class="overlay" hidden>
   <div id="sheet-box">
-    <h2>Etwas Blaues gesehen? 🚨</h2>
+    <h2 id="sheetTitel">Etwas gesehen?</h2>
     <p>Du kannst optional ein Foto hinzufügen. Es wird nur angezeigt, wenn jemand auf deinen Punkt tippt.</p>
     <label class="knopf2">
       <span id="fotoText">📷 Foto aufnehmen oder auswählen</span>
@@ -68,7 +84,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
       <img id="vorschauBild" alt="Vorschau">
       <button id="fotoWeg" class="link" type="button">Foto entfernen</button>
     </div>
-    <button id="senden" class="gross">🚨 Jetzt melden</button>
+    <button id="senden" class="gross">Jetzt melden</button>
     <button id="abbrechen" class="klein">Abbrechen</button>
     <p class="warn">Bitte fotografiere keine Personen oder Kennzeichen.</p>
   </div>
@@ -76,6 +92,14 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+/* Hier kannst du Emojis, Farben und Namen ändern: */
+var KATEGORIEN = {
+  blau:  { name: 'Blaues',  kurz: 'Blau', emoji: '🚨', farbe: '#1E6FFF', text: '#ffffff' },
+  gruen: { name: 'Grünes',  kurz: 'Grün', emoji: '🚨', farbe: '#2e9e4f', text: '#ffffff' },
+  gelb:  { name: 'Gelbes',  kurz: 'Gelb', emoji: '🚨', farbe: '#f5b800', text: '#3a2f00' }
+};
+var KATEGORIE_REIHENFOLGE = ['blau', 'gruen', 'gelb'];
+
 var API_KEY = 'AIzaSyDxsdA93SDErcNqwhE0VfiHo91p_Gh5u5c';
 var PROJECT_ID = 'blau-melder';
 var GUELTIGKEIT_MINUTEN = 30;
@@ -87,14 +111,18 @@ var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
 
 var kopf = document.getElementById('kopf');
 var fehlerBox = document.getElementById('fehler');
-var btn = document.getElementById('melden');
+var knoepfeBox = document.getElementById('knoepfe');
 var sheet = document.getElementById('sheet');
+var sheetTitel = document.getElementById('sheetTitel');
 var datei = document.getElementById('datei');
 var fotoText = document.getElementById('fotoText');
 var vorschau = document.getElementById('vorschau');
 var vorschauBild = document.getElementById('vorschauBild');
 var sendeBtn = document.getElementById('senden');
 var abbrechenBtn = document.getElementById('abbrechen');
+var sucheForm = document.getElementById('suche');
+var sucheText = document.getElementById('sucheText');
+var ergebnisse = document.getElementById('ergebnisse');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -104,8 +132,33 @@ var sendet = false;
 var letzteSig = '';
 var fotoDaten = null;
 var fotoCache = {};
+var aktuelleKat = 'blau';
+var sucheMarker = null;
+var sucheLaeuft = false;
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
+
+/* ---------- Knöpfe unten ---------- */
+var katKnoepfe = KATEGORIE_REIHENFOLGE.map(function (key) {
+  var k = KATEGORIEN[key];
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'kat';
+  b.dataset.k = key;
+  b.style.background = k.farbe;
+  b.style.color = k.text;
+  var em = document.createElement('span');
+  em.className = 'em';
+  em.textContent = k.emoji;
+  var tx = document.createElement('span');
+  tx.className = 'tx';
+  tx.textContent = k.kurz;
+  b.appendChild(em);
+  b.appendChild(tx);
+  b.addEventListener('click', function () { oeffneSheet(key); });
+  knoepfeBox.appendChild(b);
+  return b;
+});
 
 /* ---------- Karte ---------- */
 var map = L.map('map', { zoomControl: false }).setView([51.1657, 10.4515], 6);
@@ -115,8 +168,21 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 var gruppe = L.layerGroup().addTo(map);
 var ichMarker = null;
-var blauIcon = L.divIcon({ className: '', html: '<div class="blau"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 var ichIcon = L.divIcon({ className: '', html: '<div class="ich"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+var sucheIcon = L.divIcon({ className: '', html: '<div class="suchpin">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] });
+var punktIcons = {};
+function punktIcon(key) {
+  if (!punktIcons[key]) {
+    var f = KATEGORIEN[key].farbe;
+    punktIcons[key] = L.divIcon({
+      className: '',
+      html: '<div class="punkt" style="background:' + f + ';box-shadow:0 0 0 2px ' + f + '55,0 2px 6px #0006"></div>',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    });
+  }
+  return punktIcons[key];
+}
 
 function zeigeIch(lat, lng) {
   if (ichMarker) { ichMarker.setLatLng([lat, lng]); }
@@ -182,6 +248,78 @@ function holeNutzer() {
   }
   return nutzerPromise;
 }
+
+/* ---------- Ortssuche ---------- */
+function entferneSucheMarker() {
+  if (sucheMarker) { map.removeLayer(sucheMarker); sucheMarker = null; }
+}
+
+function zeigeErgebnisInfo(text) {
+  ergebnisse.innerHTML = '';
+  var d = document.createElement('div');
+  d.className = 'leer';
+  d.textContent = text;
+  ergebnisse.appendChild(d);
+  ergebnisse.hidden = false;
+}
+
+function waehleOrt(r) {
+  ergebnisse.hidden = true;
+  sucheText.blur();
+  var lat = Number(r.lat), lng = Number(r.lon);
+  entferneSucheMarker();
+  sucheMarker = L.marker([lat, lng], { icon: sucheIcon, keyboard: false }).addTo(map);
+  sucheMarker.bindTooltip(String(r.display_name).split(',')[0], { permanent: true, direction: 'top', offset: [0, -30] });
+  if (r.boundingbox && r.boundingbox.length === 4) {
+    var b = r.boundingbox.map(Number);
+    map.fitBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 16, padding: [20, 20] });
+  } else {
+    map.setView([lat, lng], 14);
+  }
+}
+
+function zeigeErgebnisse(liste) {
+  if (!Array.isArray(liste) || liste.length === 0) { zeigeErgebnisInfo('Nichts gefunden.'); return; }
+  if (liste.length === 1) { waehleOrt(liste[0]); return; }
+  ergebnisse.innerHTML = '';
+  liste.forEach(function (r) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = r.display_name;
+    b.addEventListener('click', function () { waehleOrt(r); });
+    ergebnisse.appendChild(b);
+  });
+  ergebnisse.hidden = false;
+}
+
+async function sucheOrt(text) {
+  text = text.trim();
+  if (text.length < 2 || sucheLaeuft) return;
+  sucheLaeuft = true;
+  zeigeErgebnisInfo('Suche …');
+  try {
+    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(text);
+    var res = await fetch(url);
+    if (!res.ok) throw new Error('Fehler ' + res.status);
+    zeigeErgebnisse(await res.json());
+  } catch (e) {
+    zeigeErgebnisInfo('Die Suche ist gerade nicht möglich.');
+  } finally {
+    setTimeout(function () { sucheLaeuft = false; }, 1000);
+  }
+}
+
+sucheForm.addEventListener('submit', function (e) {
+  e.preventDefault();
+  sucheOrt(sucheText.value);
+});
+sucheText.addEventListener('input', function () {
+  if (!sucheText.value.trim()) { ergebnisse.hidden = true; entferneSucheMarker(); }
+});
+map.on('click', function () {
+  ergebnisse.hidden = true;
+  sucheText.blur();
+});
 
 /* ---------- Fotos ---------- */
 function bildVerkleinern(file) {
@@ -269,12 +407,15 @@ async function laden() {
         var erstelltMs = (f.erstelltAm && f.erstelltAm.timestampValue)
           ? zeit(f.erstelltAm.timestampValue)
           : ablaufMs - GUELTIGKEIT_MINUTEN * 60000;
+        var farbe = (f.farbe && f.farbe.stringValue) || 'blau';
+        if (!KATEGORIEN[farbe]) farbe = 'blau';
         return {
           id: z.document.name.split('/').pop(),
           lat: zahl(f.lat),
           lng: zahl(f.lng),
           ablaufMs: ablaufMs,
           erstelltMs: erstelltMs,
+          farbe: farbe,
           hatFoto: !!(f.hatFoto && f.hatFoto.booleanValue === true)
         };
       });
@@ -294,12 +435,13 @@ function vorText(ms) {
   return 'Vor ' + min + ' Minuten gemeldet';
 }
 
-function popupInhalt(s, marker) {
-  var box = document.createElement('div');
+function fuellePopup(box, s, marker) {
+  while (box.firstChild) box.removeChild(box.firstChild);
   box.className = 'pop';
+  var k = KATEGORIEN[s.farbe];
   var t1 = document.createElement('div');
   t1.className = 'pop-t';
-  t1.textContent = 'Etwas Blaues gesehen 🚨';
+  t1.textContent = 'Etwas ' + k.name + ' gesehen ' + k.emoji;
   var t2 = document.createElement('div');
   t2.textContent = vorText(s.erstelltMs);
   var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
@@ -330,7 +472,7 @@ function popupInhalt(s, marker) {
       if (marker.getPopup()) marker.getPopup().update();
     });
   }
-  return box;
+  if (marker.getPopup()) marker.getPopup().update();
 }
 
 function zeichne() {
@@ -343,8 +485,10 @@ function zeichne() {
   letzteSig = sig;
   gruppe.clearLayers();
   aktive.forEach(function (s) {
-    var m = L.marker([s.lat, s.lng], { icon: blauIcon });
-    m.bindPopup(function () { return popupInhalt(s, m); }, { maxWidth: 260 });
+    var box = document.createElement('div');
+    var m = L.marker([s.lat, s.lng], { icon: punktIcon(s.farbe) });
+    m.bindPopup(box, { maxWidth: 260 });
+    m.on('popupopen', function () { fuellePopup(box, s, m); });
     m.addTo(gruppe);
   });
 }
@@ -380,18 +524,30 @@ function restCooldown() {
 
 function knopfUpdate() {
   var r = restCooldown();
-  btn.disabled = sendet || r > 0 || !bereit;
-  if (sendet) btn.textContent = 'Sende …';
-  else if (!bereit) btn.textContent = 'Verbinde …';
-  else if (r > 0) btn.textContent = 'Bitte warten (' + r + ' s)';
-  else btn.textContent = '🚨 Ich sehe etwas Blaues';
+  var aus = sendet || r > 0 || !bereit;
+  katKnoepfe.forEach(function (b) {
+    var k = KATEGORIEN[b.dataset.k];
+    b.disabled = aus;
+    b.querySelector('.em').textContent = r > 0 ? '⏳' : k.emoji;
+    b.querySelector('.tx').textContent = sendet ? '…' : (r > 0 ? r + ' s' : (!bereit ? '…' : k.kurz));
+  });
 }
 
-function oeffneSheet() {
+function stileSendeKnopf() {
+  var k = KATEGORIEN[aktuelleKat];
+  sendeBtn.style.background = k.farbe;
+  sendeBtn.style.color = k.text;
+  sendeBtn.textContent = k.emoji + ' Jetzt melden';
+}
+
+function oeffneSheet(key) {
   if (sendet || restCooldown() > 0 || !bereit) return;
+  aktuelleKat = key;
+  var k = KATEGORIEN[key];
+  sheetTitel.textContent = 'Etwas ' + k.name + ' gesehen? ' + k.emoji;
   fotoZuruecksetzen();
   sendeBtn.disabled = false;
-  sendeBtn.textContent = '🚨 Jetzt melden';
+  stileSendeKnopf();
   abbrechenBtn.disabled = false;
   sheet.hidden = false;
 }
@@ -420,7 +576,8 @@ async function senden() {
       lat: { doubleValue: c.latitude },
       lng: { doubleValue: c.longitude },
       expiresAt: { timestampValue: ablauf },
-      uid: { stringValue: n.uid }
+      uid: { stringValue: n.uid },
+      farbe: { stringValue: aktuelleKat }
     };
     if (fotoDaten) sichtungFelder.hatFoto = { booleanValue: true };
 
@@ -461,22 +618,22 @@ async function senden() {
   } finally {
     sendet = false;
     sendeBtn.disabled = false;
-    sendeBtn.textContent = '🚨 Jetzt melden';
+    stileSendeKnopf();
     abbrechenBtn.disabled = false;
     knopfUpdate();
   }
 }
 
-btn.addEventListener('click', oeffneSheet);
 sendeBtn.addEventListener('click', senden);
 abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-alert('Blau-Melder\n\nWenndu den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */
+knopfUpdate();
 laden();
 setInterval(laden, 10000);
 setInterval(zeichne, 15000);
@@ -485,176 +642,6 @@ holePosition().then(function (c) {
   zeigeIch(c.latitude, c.longitude);
   map.setView([c.latitude, c.longitude], 13);
 }).catch(function () {});
-  /* ---------- Korrektur: Foto-Fenster ---------- */
-function fuellePopup(box, s, marker) {
-  box.innerHTML = '';
-  var t1 = document.createElement('div');
-  t1.className = 'pop-t';
-  t1.textContent = 'Etwas Blaues gesehen 🚨';
-  var t2 = document.createElement('div');
-  t2.textContent = vorText(s.erstelltMs);
-  var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
-  var t3 = document.createElement('div');
-  t3.className = 'pop-k';
-  t3.textContent = 'Verschwindet in ca. ' + rest + ' Min.';
-  box.className = 'pop';
-  box.appendChild(t1);
-  box.appendChild(t2);
-  box.appendChild(t3);
-  if (s.hatFoto) {
-    var info = document.createElement('div');
-    info.className = 'pop-k';
-    info.textContent = 'Foto wird geladen …';
-    var img = document.createElement('img');
-    img.className = 'pop-img';
-    img.hidden = true;
-    box.appendChild(info);
-    box.appendChild(img);
-    holeFoto(s.id).then(function (d) {
-      img.onload = function () {
-        info.hidden = true;
-        img.hidden = false;
-        if (marker.getPopup()) marker.getPopup().update();
-      };
-      img.src = d;
-    }).catch(function () {
-      info.textContent = 'Foto konnte nicht geladen werden.';
-      if (marker.getPopup()) marker.getPopup().update();
-    });
-  }
-}
-
-function zeichne() {
-  var jetzt = Date.now();
-  var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
-  var n = aktive.length;
-  kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
-  var sig = aktive.map(function (s) { return s.id; }).join(',');
-  if (sig === letzteSig) return;
-  letzteSig = sig;
-  gruppe.clearLayers();
-  aktive.forEach(function (s) {
-    var box = document.createElement('div');
-    var m = L.marker([s.lat, s.lng], { icon: blauIcon });
-    m.bindPopup(box, { maxWidth: 260 });
-    m.on('popupopen', function () { fuellePopup(box, s, m); });
-    m.addTo(gruppe);
-  });
-}
-  /* ---------- Ortssuche ---------- */
-(function () {
-  var css = document.createElement('style');
-  css.textContent =
-    '#suche{top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;right:16px;max-width:520px;margin:0 auto;display:flex;gap:8px}' +
-    '#suche input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;font-size:16px;background:rgba(255,255,255,.97);box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none}' +
-    '#suche button{width:46px;border:0;border-radius:14px;background:#1E6FFF;color:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:0}' +
-    '#ergebnisse{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow-y:auto;max-height:50%;z-index:2500}' +
-    '#ergebnisse button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:12px 14px;font-size:14px;color:#222;border-bottom:1px solid #eee}' +
-    '#ergebnisse .leer{padding:12px 14px;font-size:14px;color:#666}' +
-    '#kopf{top:calc(env(safe-area-inset-top,0px) + 66px)}' +
-    '#fehler{top:calc(env(safe-area-inset-top,0px) + 112px)}' +
-    '.suchpin{font-size:30px;line-height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}';
-  document.head.appendChild(css);
-
-  var form = document.createElement('form');
-  form.id = 'suche';
-  form.className = 'overlay';
-  form.setAttribute('autocomplete', 'off');
-  var eingabe = document.createElement('input');
-  eingabe.type = 'search';
-  eingabe.placeholder = 'Ort suchen …';
-  eingabe.setAttribute('enterkeyhint', 'search');
-  eingabe.setAttribute('aria-label', 'Ort suchen');
-  var suchKnopf = document.createElement('button');
-  suchKnopf.type = 'submit';
-  suchKnopf.textContent = '🔍';
-  suchKnopf.setAttribute('aria-label', 'Suchen');
-  form.appendChild(eingabe);
-  form.appendChild(suchKnopf);
-
-  var liste = document.createElement('div');
-  liste.id = 'ergebnisse';
-  liste.className = 'overlay';
-  liste.hidden = true;
-
-  document.body.appendChild(form);
-  document.body.appendChild(liste);
-
-  var sucheIcon = L.divIcon({ className: '', html: '<div class="suchpin">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] });
-  var sucheMarker = null;
-  var laeuft = false;
-
-  function entferneMarker() {
-    if (sucheMarker) { map.removeLayer(sucheMarker); sucheMarker = null; }
-  }
-
-  function zeigeInfo(text) {
-    liste.innerHTML = '';
-    var d = document.createElement('div');
-    d.className = 'leer';
-    d.textContent = text;
-    liste.appendChild(d);
-    liste.hidden = false;
-  }
-
-  function waehleOrt(r) {
-    liste.hidden = true;
-    eingabe.blur();
-    var lat = Number(r.lat), lng = Number(r.lon);
-    entferneMarker();
-    sucheMarker = L.marker([lat, lng], { icon: sucheIcon, keyboard: false }).addTo(map);
-    sucheMarker.bindTooltip(String(r.display_name).split(',')[0], { permanent: true, direction: 'top', offset: [0, -30] });
-    if (r.boundingbox && r.boundingbox.length === 4) {
-      var b = r.boundingbox.map(Number);
-      map.fitBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 16, padding: [20, 20] });
-    } else {
-      map.setView([lat, lng], 14);
-    }
-  }
-
-  function zeigeErgebnisse(treffer) {
-    if (!Array.isArray(treffer) || treffer.length === 0) { zeigeInfo('Nichts gefunden.'); return; }
-    if (treffer.length === 1) { waehleOrt(treffer[0]); return; }
-    liste.innerHTML = '';
-    treffer.forEach(function (r) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = r.display_name;
-      b.addEventListener('click', function () { waehleOrt(r); });
-      liste.appendChild(b);
-    });
-    liste.hidden = false;
-  }
-
-  async function suche(text) {
-    text = text.trim();
-    if (text.length < 2 || laeuft) return;
-    laeuft = true;
-    zeigeInfo('Suche …');
-    try {
-      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(text);
-      var res = await fetch(url);
-      if (!res.ok) throw new Error('Fehler ' + res.status);
-      zeigeErgebnisse(await res.json());
-    } catch (e) {
-      zeigeInfo('Die Suche ist gerade nicht möglich.');
-    } finally {
-      setTimeout(function () { laeuft = false; }, 1000);
-    }
-  }
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    suche(eingabe.value);
-  });
-  eingabe.addEventListener('input', function () {
-    if (!eingabe.value.trim()) { liste.hidden = true; entferneMarker(); }
-  });
-  map.on('click', function () {
-    liste.hidden = true;
-    eingabe.blur();
-  });
-})();
 </script>
 </body>
 </html>

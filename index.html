@@ -25,6 +25,23 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 #hinweis{margin-top:8px;font-size:12px;color:#333;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:10px;text-align:center}
 .blau{width:22px;height:22px;border-radius:50%;background:#1E6FFF;border:3px solid #fff;box-shadow:0 0 0 2px #1E6FFF55,0 2px 6px #0006}
 .ich{width:16px;height:16px;border-radius:50%;background:#34a853;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+#sheet{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:3000}
+#sheet-box{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;max-height:100%;overflow:auto}
+#sheet-box h2{margin:0 0 6px;font-size:20px;color:#1a3a8a}
+#sheet-box p{margin:0 0 14px;font-size:14px;color:#444}
+.knopf2{display:block;position:relative;background:#eef3ff;color:#1E6FFF;font-weight:700;font-size:16px;padding:14px;border-radius:14px;cursor:pointer;margin-bottom:12px}
+#datei{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+#vorschau{margin-bottom:12px}
+#vorschau img{display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 auto 8px}
+.link{background:none;border:0;color:#a40000;font-size:14px;padding:6px}
+.gross{width:100%;background:#1E6FFF;color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:700}
+.gross:disabled{background:#8fb4ff}
+.klein{width:100%;background:none;border:0;color:#555;font-size:15px;padding:12px;margin-top:4px}
+.warn{font-size:12px;color:#777;margin:10px 0 0}
+.pop{font-size:14px;line-height:1.4;min-width:180px}
+.pop-t{font-weight:700;margin-bottom:2px}
+.pop-k{color:#666;font-size:12px}
+.pop-img{display:block;width:100%;max-width:240px;max-height:260px;object-fit:contain;border-radius:8px;margin-top:8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -39,12 +56,31 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
   <div id="hinweis">Deine Meldung ist 30 Minuten für alle sichtbar.</div>
 </div>
 
+<div id="sheet" class="overlay" hidden>
+  <div id="sheet-box">
+    <h2>Etwas Blaues gesehen? 💙</h2>
+    <p>Du kannst optional ein Foto hinzufügen. Es wird nur angezeigt, wenn jemand auf deinen Punkt tippt.</p>
+    <label class="knopf2">
+      <span id="fotoText">📷 Foto aufnehmen oder auswählen</span>
+      <input id="datei" type="file" accept="image/*">
+    </label>
+    <div id="vorschau" hidden>
+      <img id="vorschauBild" alt="Vorschau">
+      <button id="fotoWeg" class="link" type="button">Foto entfernen</button>
+    </div>
+    <button id="senden" class="gross">💙 Jetzt melden</button>
+    <button id="abbrechen" class="klein">Abbrechen</button>
+    <p class="warn">Bitte fotografiere keine Personen oder Kennzeichen.</p>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 var API_KEY = 'AIzaSyDxsdA93SDErcNqwhE0VfiHo91p_Gh5u5c';
 var PROJECT_ID = 'blau-melder';
 var GUELTIGKEIT_MINUTEN = 30;
 var COOLDOWN_SEKUNDEN = 60;
+var MAX_FOTO_ZEICHEN = 230000;
 
 var DB = 'projects/' + PROJECT_ID + '/databases/(default)/documents';
 var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
@@ -52,6 +88,13 @@ var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
 var kopf = document.getElementById('kopf');
 var fehlerBox = document.getElementById('fehler');
 var btn = document.getElementById('melden');
+var sheet = document.getElementById('sheet');
+var datei = document.getElementById('datei');
+var fotoText = document.getElementById('fotoText');
+var vorschau = document.getElementById('vorschau');
+var vorschauBild = document.getElementById('vorschauBild');
+var sendeBtn = document.getElementById('senden');
+var abbrechenBtn = document.getElementById('abbrechen');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -59,6 +102,8 @@ var sichtungen = [];
 var bereit = false;
 var sendet = false;
 var letzteSig = '';
+var fotoDaten = null;
+var fotoCache = {};
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
 
@@ -138,6 +183,72 @@ function holeNutzer() {
   return nutzerPromise;
 }
 
+/* ---------- Fotos ---------- */
+function bildVerkleinern(file) {
+  return new Promise(function (ok, nein) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var MAX = 900;
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var f = Math.min(1, MAX / Math.max(w, h));
+      w = Math.round(w * f); h = Math.round(h * f);
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      var q = 0.7;
+      var data = cv.toDataURL('image/jpeg', q);
+      while (data.length > MAX_FOTO_ZEICHEN && q > 0.3) {
+        q -= 0.1;
+        data = cv.toDataURL('image/jpeg', q);
+      }
+      if (data.length > MAX_FOTO_ZEICHEN) { nein(new Error('Das Foto ist zu groß.')); return; }
+      ok(data);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      nein(new Error('Das Foto konnte nicht gelesen werden.'));
+    };
+    img.src = url;
+  });
+}
+
+async function holeFoto(id) {
+  if (fotoCache[id]) return fotoCache[id];
+  var n = await holeNutzer();
+  var res = await fetch(DOCS + '/fotos/' + id, { headers: { Authorization: 'Bearer ' + n.idToken } });
+  var data = await res.json();
+  if (!res.ok || data.error) throw new Error('Foto nicht verfügbar');
+  var d = data.fields && data.fields.daten && data.fields.daten.stringValue;
+  if (!d) throw new Error('Foto nicht verfügbar');
+  fotoCache[id] = d;
+  return d;
+}
+
+function fotoZuruecksetzen() {
+  fotoDaten = null;
+  vorschau.hidden = true;
+  vorschauBild.removeAttribute('src');
+  fotoText.textContent = '📷 Foto aufnehmen oder auswählen';
+}
+
+datei.addEventListener('change', async function () {
+  var f = datei.files && datei.files[0];
+  if (!f) return;
+  try {
+    fotoDaten = await bildVerkleinern(f);
+    vorschauBild.src = fotoDaten;
+    vorschau.hidden = false;
+    fotoText.textContent = '📷 Anderes Foto wählen';
+  } catch (e) {
+    alert(e.message);
+    fotoZuruecksetzen();
+  }
+  datei.value = '';
+});
+document.getElementById('fotoWeg').addEventListener('click', fotoZuruecksetzen);
+
 /* ---------- Meldungen laden und zeichnen ---------- */
 async function laden() {
   try {
@@ -154,11 +265,17 @@ async function laden() {
       .filter(function (z) { return z.document && z.document.fields; })
       .map(function (z) {
         var f = z.document.fields;
+        var ablaufMs = zeit(f.expiresAt.timestampValue);
+        var erstelltMs = (f.erstelltAm && f.erstelltAm.timestampValue)
+          ? zeit(f.erstelltAm.timestampValue)
+          : ablaufMs - GUELTIGKEIT_MINUTEN * 60000;
         return {
           id: z.document.name.split('/').pop(),
           lat: zahl(f.lat),
           lng: zahl(f.lng),
-          ablaufMs: zeit(f.expiresAt.timestampValue)
+          ablaufMs: ablaufMs,
+          erstelltMs: erstelltMs,
+          hatFoto: !!(f.hatFoto && f.hatFoto.booleanValue === true)
         };
       });
     bereit = true;
@@ -168,6 +285,52 @@ async function laden() {
   } catch (e) {
     zeigeFehler('Verbindungsproblem: ' + e.message);
   }
+}
+
+function vorText(ms) {
+  var min = Math.floor((Date.now() - ms) / 60000);
+  if (min < 1) return 'Gerade eben gemeldet';
+  if (min === 1) return 'Vor 1 Minute gemeldet';
+  return 'Vor ' + min + ' Minuten gemeldet';
+}
+
+function popupInhalt(s, marker) {
+  var box = document.createElement('div');
+  box.className = 'pop';
+  var t1 = document.createElement('div');
+  t1.className = 'pop-t';
+  t1.textContent = 'Etwas Blaues gesehen 💙';
+  var t2 = document.createElement('div');
+  t2.textContent = vorText(s.erstelltMs);
+  var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
+  var t3 = document.createElement('div');
+  t3.className = 'pop-k';
+  t3.textContent = 'Verschwindet in ca. ' + rest + ' Min.';
+  box.appendChild(t1);
+  box.appendChild(t2);
+  box.appendChild(t3);
+  if (s.hatFoto) {
+    var info = document.createElement('div');
+    info.className = 'pop-k';
+    info.textContent = 'Foto wird geladen …';
+    var img = document.createElement('img');
+    img.className = 'pop-img';
+    img.hidden = true;
+    box.appendChild(info);
+    box.appendChild(img);
+    holeFoto(s.id).then(function (d) {
+      img.onload = function () {
+        info.hidden = true;
+        img.hidden = false;
+        if (marker.getPopup()) marker.getPopup().update();
+      };
+      img.src = d;
+    }).catch(function () {
+      info.textContent = 'Foto konnte nicht geladen werden.';
+      if (marker.getPopup()) marker.getPopup().update();
+    });
+  }
+  return box;
 }
 
 function zeichne() {
@@ -181,10 +344,7 @@ function zeichne() {
   gruppe.clearLayers();
   aktive.forEach(function (s) {
     var m = L.marker([s.lat, s.lng], { icon: blauIcon });
-    m.bindPopup(function () {
-      var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
-      return 'Hier wurde etwas Blaues gesehen 💙<br>Noch ca. ' + rest + ' Min. sichtbar';
-    });
+    m.bindPopup(function () { return popupInhalt(s, m); }, { maxWidth: 260 });
     m.addTo(gruppe);
   });
 }
@@ -213,7 +373,7 @@ async function zumStandort() {
   } catch (e) { alert(e.message); }
 }
 
-/* ---------- Knopf ---------- */
+/* ---------- Melden ---------- */
 function restCooldown() {
   return Math.max(0, Math.ceil((letzteMeldung + COOLDOWN_SEKUNDEN * 1000 - Date.now()) / 1000));
 }
@@ -227,32 +387,70 @@ function knopfUpdate() {
   else btn.textContent = '💙 Ich sehe etwas Blaues';
 }
 
-async function melden() {
+function oeffneSheet() {
+  if (sendet || restCooldown() > 0 || !bereit) return;
+  fotoZuruecksetzen();
+  sendeBtn.disabled = false;
+  sendeBtn.textContent = '💙 Jetzt melden';
+  abbrechenBtn.disabled = false;
+  sheet.hidden = false;
+}
+
+function schliesseSheet() {
+  if (sendet) return;
+  sheet.hidden = true;
+  fotoZuruecksetzen();
+}
+
+async function senden() {
   if (sendet || restCooldown() > 0 || !bereit) return;
   sendet = true;
+  sendeBtn.disabled = true;
+  sendeBtn.textContent = 'Sende …';
+  abbrechenBtn.disabled = true;
   knopfUpdate();
   try {
     var c = await holePosition();
     zeigeIch(c.latitude, c.longitude);
     var n = await holeNutzer();
+    var id = zufallsId();
     var ablauf = new Date(Date.now() + GUELTIGKEIT_MINUTEN * 60 * 1000).toISOString();
-    await post(DOCS + ':commit', {
-      writes: [{
+
+    var sichtungFelder = {
+      lat: { doubleValue: c.latitude },
+      lng: { doubleValue: c.longitude },
+      expiresAt: { timestampValue: ablauf },
+      uid: { stringValue: n.uid }
+    };
+    if (fotoDaten) sichtungFelder.hatFoto = { booleanValue: true };
+
+    var writes = [{
+      update: { name: DB + '/sichtungen/' + id, fields: sichtungFelder },
+      updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false }
+    }];
+    if (fotoDaten) {
+      writes.push({
         update: {
-          name: DB + '/sichtungen/' + zufallsId(),
+          name: DB + '/fotos/' + id,
           fields: {
-            lat: { doubleValue: c.latitude },
-            lng: { doubleValue: c.longitude },
-            expiresAt: { timestampValue: ablauf },
-            uid: { stringValue: n.uid }
+            daten: { stringValue: fotoDaten },
+            uid: { stringValue: n.uid },
+            expiresAt: { timestampValue: ablauf }
           }
         },
         updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
         currentDocument: { exists: false }
-      }]
-    }, n.idToken);
+      });
+    }
+    await post(DOCS + ':commit', { writes: writes }, n.idToken);
+
+    if (fotoDaten) fotoCache[id] = fotoDaten;
     letzteMeldung = Date.now();
     try { localStorage.setItem('blau_letzte', String(letzteMeldung)); } catch (e) {}
+    sendet = false;
+    sheet.hidden = true;
+    fotoZuruecksetzen();
     map.setView([c.latitude, c.longitude], 14);
     laden();
   } catch (e) {
@@ -262,14 +460,20 @@ async function melden() {
     alert('Hat nicht geklappt: ' + text);
   } finally {
     sendet = false;
+    sendeBtn.disabled = false;
+    sendeBtn.textContent = '💙 Jetzt melden';
+    abbrechenBtn.disabled = false;
     knopfUpdate();
   }
 }
 
-btn.addEventListener('click', melden);
+btn.addEventListener('click', oeffneSheet);
+sendeBtn.addEventListener('click', senden);
+abbrechenBtn.addEventListener('click', schliesseSheet);
+sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */

@@ -10,64 +10,87 @@
 <title>Blau-Melder</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+:root{--panel:rgba(255,255,255,.97);--solid:#fff;--text:#222;--text2:#666;--text3:#444;--titel:#1a3a8a;--lila:#4b2aa8;--liste:#f3eeff;--linie:#eee;--knopfbg:#eef3ff;--knopffg:#1E6FFF;--hinweisbg:rgba(255,255,255,.85);--hinweistx:#333}
+body.dunkel{--panel:rgba(30,33,43,.97);--solid:#1e212b;--text:#eef0f6;--text2:#a9aec0;--text3:#c3c7d6;--titel:#9db8ff;--lila:#c3aaff;--liste:#2d2848;--linie:#343848;--knopfbg:#28324f;--knopffg:#9db8ff;--hinweisbg:rgba(30,33,43,.85);--hinweistx:#dde0ea;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 #map{position:absolute;top:0;left:0;right:0;bottom:0}
+.dunkel .leaflet-container{background:#1d1f24}
+.dunkel .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)}
+.dunkel .leaflet-control-attribution{background:rgba(30,33,43,.75);color:#aab}
+.dunkel .leaflet-control-attribution a{color:#9db8ff}
+.dunkel .leaflet-popup-content-wrapper,.dunkel .leaflet-popup-tip{background:var(--solid);color:var(--text)}
+.dunkel .leaflet-popup-close-button{color:var(--text2)!important}
+.dunkel .leaflet-tooltip{background:var(--solid);color:var(--text);border-color:var(--linie)}
+.dunkel .leaflet-tooltip-top:before{border-top-color:var(--solid)}
 .overlay{position:absolute;z-index:2000}
 #suche{top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;right:16px;max-width:520px;margin:0 auto;display:flex;gap:8px}
-#suche input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;font-size:16px;background:rgba(255,255,255,.97);box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none}
+#suche input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;font-size:16px;background:var(--panel);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none}
 #suche button{width:46px;border:0;border-radius:14px;background:#1E6FFF;color:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:0}
-#ergebnisse{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow-y:auto;max-height:50%;z-index:2500}
-#ergebnisse button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:12px 14px;font-size:14px;color:#222;border-bottom:1px solid #eee}
-#ergebnisse .leer{padding:12px 14px;font-size:14px;color:#666}
-#kopf{top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1a3a8a;font-weight:600;font-size:15px;padding:8px 16px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+#ergebnisse{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;max-width:520px;margin:0 auto;background:var(--solid);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow-y:auto;max-height:50%;z-index:2500}
+#ergebnisse button{display:block;width:100%;text-align:left;border:0;background:var(--solid);padding:12px 14px;font-size:14px;color:var(--text);border-bottom:1px solid var(--linie)}
+#ergebnisse .leer{padding:12px 14px;font-size:14px;color:var(--text2)}
+#kopf{top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);background:var(--panel);color:var(--titel);font-weight:600;font-size:15px;padding:8px 16px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
 #fehler{top:calc(env(safe-area-inset-top,0px) + 112px);left:16px;right:16px;background:#ffe3e3;color:#a40000;font-size:13px;padding:10px;border-radius:12px}
-.rund{width:52px;height:52px;border-radius:50%;background:#fff;border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
+.dunkel #fehler{background:#4a2020;color:#ffb4b4}
+#warnBanner{top:calc(env(safe-area-inset-top,0px) + 112px);left:0;right:0;margin:0 auto;width:calc(100% - 32px);max-width:520px;background:#ff8a00;color:#fff;border:0;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.35);text-align:center;z-index:2600}
+.rund{width:52px;height:52px;border-radius:50%;background:var(--solid);color:var(--titel);border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
+#modus{right:auto;left:16px;top:calc(env(safe-area-inset-top,0px) + 66px);width:44px;height:44px;font-size:20px}
 #standort{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
-#info{bottom:calc(env(safe-area-inset-bottom,0px) + 224px);font-weight:700;color:#1a3a8a;font-size:20px}
+#info{bottom:calc(env(safe-area-inset-bottom,0px) + 224px);font-weight:700;font-size:20px}
 #scanBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 288px)}
 #scanBtn.an{background:#7a3cff;color:#fff}
-#scan{left:16px;right:84px;max-width:420px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);background:rgba(255,255,255,.97);border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:12px 14px}
-#scan .zeile{display:flex;justify-content:space-between;align-items:center}
-#scan h3{margin:0;font-size:15px;color:#4b2aa8}
-#scanZu{border:0;background:none;font-size:18px;color:#666;padding:4px 8px}
-#scanWert{font-size:20px;font-weight:700;color:#222;margin-top:6px}
-#scanRadius{font-size:12px;color:#666;margin-bottom:4px}
-#scanRegler{width:100%;margin:8px 0 2px;accent-color:#7a3cff}
-#scan .skala{display:flex;justify-content:space-between;font-size:11px;color:#777}
-#scanErgebnis{margin-top:8px;font-size:15px;color:#222;font-weight:700}
-#scanDetail{font-size:13px;color:#555;margin-top:2px;white-space:pre-line}
+#warnBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 352px)}
+#warnBtn.aktiv{background:#ff8a00;color:#fff}
+.panel{left:16px;right:84px;max-width:420px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);background:var(--panel);border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:12px 14px}
+.panel .zeile{display:flex;justify-content:space-between;align-items:center}
+.panel h3{margin:0;font-size:15px;color:var(--lila)}
+.panel .zu{border:0;background:none;font-size:18px;color:var(--text2);padding:4px 8px}
+.panel .wert{font-size:20px;font-weight:700;color:var(--text);margin-top:6px}
+.panel .radius{font-size:12px;color:var(--text2);margin-bottom:4px}
+.panel input[type=range]{width:100%;margin:8px 0 2px}
+.panel .skala{display:flex;justify-content:space-between;font-size:11px;color:var(--text2)}
+#scanRegler{accent-color:#7a3cff}
+#warnRegler{accent-color:#ff8a00}
+#scanErgebnis{margin-top:8px;font-size:15px;color:var(--text);font-weight:700}
+#scanDetail{font-size:13px;color:var(--text2);margin-top:2px;white-space:pre-line}
 #scanListe{margin-top:8px;max-height:28vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#scanListe button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:#f3eeff;border-radius:10px;padding:10px;margin-bottom:6px;font-size:14px;color:#222}
+#scanListe button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:var(--liste);border-radius:10px;padding:10px;margin-bottom:6px;font-size:14px;color:var(--text)}
 #scanListe .l-em{font-size:20px}
 #scanListe .l-tx{flex:1;min-width:0}
-#scanListe .l-s{font-size:12px;color:#666}
+#scanListe .l-s{font-size:12px;color:var(--text2)}
+#warnAnAus{width:100%;border:0;border-radius:12px;padding:12px;font-size:16px;font-weight:700;background:var(--liste);color:var(--text);margin-top:8px}
+#warnAnAus.on{background:#ff8a00;color:#fff}
+#warnHinweis{font-size:12px;color:var(--text2);margin-top:8px}
 #unten{left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;align-items:center}
 #knoepfe{display:flex;gap:10px;width:100%;max-width:520px}
 .kat{flex:1;border:0;border-radius:18px;padding:12px 4px;color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;gap:2px}
 .kat .em{font-size:26px;line-height:1.1}
 .kat:disabled{opacity:.55}
-#hinweis{margin-top:8px;font-size:12px;color:#333;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:10px;text-align:center}
+#hinweis{margin-top:8px;font-size:12px;color:var(--hinweistx);background:var(--hinweisbg);padding:3px 10px;border-radius:10px;text-align:center}
 .punkt{width:22px;height:22px;border-radius:50%;border:3px solid #fff}
 .ich{width:16px;height:16px;border-radius:50%;background:#34a853;border:3px solid #fff;box-shadow:0 1px 4px #0006}
 .suchpin{font-size:30px;line-height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #sheet{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:3000}
-#sheet-box{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;max-height:100%;overflow:auto}
-#sheet-box h2{margin:0 0 6px;font-size:20px;color:#1a3a8a}
-#sheet-box p{margin:0 0 14px;font-size:14px;color:#444}
-.knopf2{display:block;position:relative;background:#eef3ff;color:#1E6FFF;font-weight:700;font-size:16px;padding:14px;border-radius:14px;cursor:pointer;margin-bottom:12px}
+#sheet-box{background:var(--solid);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;max-height:100%;overflow:auto}
+#sheet-box h2{margin:0 0 6px;font-size:20px;color:var(--titel)}
+#sheet-box p{margin:0 0 14px;font-size:14px;color:var(--text3)}
+.knopf2{display:block;position:relative;background:var(--knopfbg);color:var(--knopffg);font-weight:700;font-size:16px;padding:14px;border-radius:14px;cursor:pointer;margin-bottom:12px}
 #datei{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 #vorschau{margin-bottom:12px}
 #vorschau img{display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 auto 8px}
-.link{background:none;border:0;color:#a40000;font-size:14px;padding:6px}
+.link{background:none;border:0;color:#d33;font-size:14px;padding:6px}
 .gross{width:100%;color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:700}
 .gross:disabled{opacity:.6}
-.klein{width:100%;background:none;border:0;color:#555;font-size:15px;padding:12px;margin-top:4px}
-.warn{font-size:12px;color:#777;margin:10px 0 0}
+.klein{width:100%;background:none;border:0;color:var(--text3);font-size:15px;padding:12px;margin-top:4px}
+#sheet-box p.warn{font-size:12px;color:var(--text2);margin:10px 0 0}
 .pop{font-size:14px;line-height:1.4;min-width:180px}
 .pop-t{font-weight:700;margin-bottom:2px}
-.pop-k{color:#666;font-size:12px}
+.pop-k{color:var(--text2);font-size:12px;margin-top:2px}
 .pop-img{display:block;width:100%;max-width:240px;max-height:260px;object-fit:contain;border-radius:8px;margin-top:8px}
+.pop-v{display:flex;gap:6px;margin-top:8px}
+.pop-v button{flex:1;border:0;border-radius:10px;padding:8px 4px;font-size:13px;font-weight:700;background:var(--liste);color:var(--text)}
+.pop-v button:disabled{opacity:.5}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -81,7 +104,10 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 <div id="ergebnisse" class="overlay" hidden></div>
 
 <div id="kopf" class="overlay">Lade …</div>
+<button id="modus" class="overlay rund" aria-label="Dunkelmodus">🌙</button>
 <div id="fehler" class="overlay" hidden></div>
+<button id="warnBanner" class="overlay" hidden></button>
+<button id="warnBtn" class="overlay rund" aria-label="Warnung in der Nähe">🔔</button>
 <button id="scanBtn" class="overlay rund" aria-label="Umkreis prüfen">🎯</button>
 <button id="info" class="overlay rund" aria-label="Info">i</button>
 <button id="standort" class="overlay rund" aria-label="Mein Standort">📍</button>
@@ -90,18 +116,31 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
   <div id="hinweis">Deine Meldung ist 30 Minuten für alle sichtbar.</div>
 </div>
 
-<div id="scan" class="overlay" hidden>
+<div id="scan" class="overlay panel" hidden>
   <div class="zeile">
     <h3>🎯 Umkreis prüfen</h3>
-    <button id="scanZu" type="button" aria-label="Schließen">✕</button>
+    <button id="scanZu" class="zu" type="button" aria-label="Schließen">✕</button>
   </div>
-  <div id="scanWert">Größe: 2,0 km</div>
-  <div id="scanRadius"></div>
+  <div id="scanWert" class="wert">Größe: 2,0 km</div>
+  <div id="scanRadius" class="radius"></div>
   <input id="scanRegler" type="range" min="0" max="5000" step="100" value="2000" aria-label="Größe des Umkreises">
   <div class="skala"><span>0 m</span><span>5 km</span></div>
   <div id="scanErgebnis"></div>
   <div id="scanDetail"></div>
   <div id="scanListe"></div>
+</div>
+
+<div id="warnBox" class="overlay panel" hidden>
+  <div class="zeile">
+    <h3>🔔 Warnung in der Nähe</h3>
+    <button id="warnZu" class="zu" type="button" aria-label="Schließen">✕</button>
+  </div>
+  <button id="warnAnAus" type="button">🔕 Warnung ist AUS</button>
+  <div id="warnWert" class="wert">Größe: 1,0 km</div>
+  <div id="warnRadius" class="radius"></div>
+  <input id="warnRegler" type="range" min="100" max="5000" step="100" value="1000" aria-label="Größe des Warn-Umkreises">
+  <div class="skala"><span>100 m</span><span>5 km</span></div>
+  <div id="warnHinweis">Du bekommst oben einen Hinweis, wenn in diesem Umkreis eine neue Meldung auftaucht. Das klappt nur, solange die App geöffnet ist.</div>
 </div>
 
 <div id="sheet" class="overlay" hidden>
@@ -126,9 +165,9 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 <script>
 /* Hier kannst du Emojis, Farben und Namen ändern: */
 var KATEGORIEN = {
-  blau:  { name: 'Blaues',  kurz: 'Blau', emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
-  gruen: { name: 'Grünes',  kurz: 'Grün', emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
-  gelb:  { name: 'Gelbes',  kurz: 'Gelb', emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
+  blau:  { name: 'Blaues', emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
+  gruen: { name: 'Grünes', emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
+  gelb:  { name: 'Gelbes',  emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
 };
 var KATEGORIE_REIHENFOLGE = ['blau', 'gruen', 'gelb'];
 
@@ -163,10 +202,19 @@ var scanRadiusText = document.getElementById('scanRadius');
 var scanErgebnis = document.getElementById('scanErgebnis');
 var scanDetail = document.getElementById('scanDetail');
 var scanListe = document.getElementById('scanListe');
+var warnBtn = document.getElementById('warnBtn');
+var warnBox = document.getElementById('warnBox');
+var warnAnAus = document.getElementById('warnAnAus');
+var warnWert = document.getElementById('warnWert');
+var warnRadiusText = document.getElementById('warnRadius');
+var warnRegler = document.getElementById('warnRegler');
+var warnBanner = document.getElementById('warnBanner');
+var modusBtn = document.getElementById('modus');
 
 var nutzer = null;
 var nutzerPromise = null;
 var sichtungen = [];
+var stimmen = {};
 var bereit = false;
 var sendet = false;
 var letzteSig = '';
@@ -180,8 +228,46 @@ var scanAktiv = false;
 var scanKreis = null;
 var markerNachId = {};
 var listeSig = '';
+var stimmeLaeuft = false;
+var warnOffen = false;
+var warnKreis = null;
+var warnEinst = { an: false, d: 1000 };
+var gesehen = {};
+var ersterLauf = true;
+var bannerTimer = null;
+var bannerZiel = null;
+var watchId = null;
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
+try {
+  var ws = JSON.parse(localStorage.getItem('blau_warn') || 'null');
+  if (ws && typeof ws.d === 'number') { warnEinst.an = !!ws.an; warnEinst.d = Math.min(5000, Math.max(100, ws.d)); }
+} catch (e) {}
+warnRegler.value = warnEinst.d;
+
+/* ---------- Dunkelmodus ---------- */
+var dunkel = false;
+(function () {
+  var g = null;
+  try { g = localStorage.getItem('blau_dunkel'); } catch (e) {}
+  if (g === null) {
+    dunkel = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  } else {
+    dunkel = g === '1';
+  }
+})();
+function dunkelAnwenden() {
+  document.body.classList.toggle('dunkel', dunkel);
+  modusBtn.textContent = dunkel ? '☀️' : '🌙';
+  var tc = document.querySelector('meta[name=theme-color]');
+  if (tc) tc.setAttribute('content', dunkel ? '#1b1e27' : '#1E6FFF');
+}
+modusBtn.addEventListener('click', function () {
+  dunkel = !dunkel;
+  try { localStorage.setItem('blau_dunkel', dunkel ? '1' : '0'); } catch (e) {}
+  dunkelAnwenden();
+});
+dunkelAnwenden();
 
 /* ---------- Knöpfe unten ---------- */
 var katKnoepfe = KATEGORIE_REIHENFOLGE.map(function (key) {
@@ -234,6 +320,7 @@ function zeigeIch(lat, lng) {
   if (ichMarker) { ichMarker.setLatLng([lat, lng]); }
   else { ichMarker = L.marker([lat, lng], { icon: ichIcon, interactive: false, keyboard: false }).addTo(map); }
   scanUpdate();
+  warnZeichne();
 }
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -261,6 +348,15 @@ function zufallsId() {
   var s = '';
   for (var i = 0; i < 20; i++) s += z[Math.floor(Math.random() * z.length)];
   return s;
+}
+
+function istVersteckt(id) {
+  var v = stimmen[id];
+  return !!(v && v.weg >= 2 && v.weg > v.da);
+}
+function aktiveListe() {
+  var jetzt = Date.now();
+  return sichtungen.filter(function (s) { return s.ablaufMs > jetzt && !istVersteckt(s.id); });
 }
 
 /* ---------- Anonyme Anmeldung ---------- */
@@ -434,11 +530,39 @@ datei.addEventListener('change', async function () {
 });
 document.getElementById('fotoWeg').addEventListener('click', fotoZuruecksetzen);
 
-/* ---------- Meldungen laden und zeichnen ---------- */
+/* ---------- Meldungen und Stimmen laden ---------- */
+async function ladeStimmen(n) {
+  try {
+    var d = await post(DOCS + ':runQuery', {
+      structuredQuery: {
+        from: [{ collectionId: 'stimmen' }],
+        where: { fieldFilter: { field: { fieldPath: 'expiresAt' }, op: 'GREATER_THAN', value: { timestampValue: new Date().toISOString() } } },
+        orderBy: [{ field: { fieldPath: 'expiresAt' }, direction: 'DESCENDING' }],
+        limit: 1000
+      }
+    }, n.idToken);
+    var m = {};
+    (Array.isArray(d) ? d : []).forEach(function (z) {
+      if (!z.document || !z.document.fields) return;
+      var f = z.document.fields;
+      var sid = f.sid && f.sid.stringValue;
+      var w = f.wert && f.wert.stringValue;
+      var u = f.uid && f.uid.stringValue;
+      if (!sid || (w !== 'da' && w !== 'weg')) return;
+      var e = m[sid] || (m[sid] = { da: 0, weg: 0, meine: null });
+      e[w]++;
+      if (u === n.uid) e.meine = w;
+    });
+    return m;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function laden() {
   try {
     var n = await holeNutzer();
-    var daten = await post(DOCS + ':runQuery', {
+    var pS = post(DOCS + ':runQuery', {
       structuredQuery: {
         from: [{ collectionId: 'sichtungen' }],
         where: { fieldFilter: { field: { fieldPath: 'expiresAt' }, op: 'GREATER_THAN', value: { timestampValue: new Date().toISOString() } } },
@@ -446,6 +570,10 @@ async function laden() {
         limit: 500
       }
     }, n.idToken);
+    var pV = ladeStimmen(n);
+    var daten = await pS;
+    var st = await pV;
+    if (st) stimmen = st;
     sichtungen = (Array.isArray(daten) ? daten : [])
       .filter(function (z) { return z.document && z.document.fields; })
       .map(function (z) {
@@ -463,12 +591,14 @@ async function laden() {
           ablaufMs: ablaufMs,
           erstelltMs: erstelltMs,
           farbe: farbe,
+          uid: (f.uid && f.uid.stringValue) || '',
           hatFoto: !!(f.hatFoto && f.hatFoto.booleanValue === true)
         };
       });
     bereit = true;
     zeigeFehler(null);
     zeichne();
+    pruefeWarnung();
     knopfUpdate();
   } catch (e) {
     zeigeFehler('Verbindungsproblem: ' + e.message);
@@ -480,6 +610,45 @@ function vorText(ms) {
   if (min < 1) return 'Gerade eben gemeldet';
   if (min === 1) return 'Vor 1 Minute gemeldet';
   return 'Vor ' + min + ' Minuten gemeldet';
+}
+
+/* ---------- Abstimmen (stimmt noch / nicht mehr da) ---------- */
+async function stimme(s, wert, box, marker) {
+  if (stimmeLaeuft) return;
+  stimmeLaeuft = true;
+  box.querySelectorAll('.pop-v button').forEach(function (b) { b.disabled = true; });
+  try {
+    var n = await holeNutzer();
+    var ablauf = new Date(s.ablaufMs).toISOString();
+    await post(DOCS + ':commit', {
+      writes: [{
+        update: {
+          name: DB + '/stimmen/' + s.id + '_' + n.uid,
+          fields: {
+            sid: { stringValue: s.id },
+            uid: { stringValue: n.uid },
+            wert: { stringValue: wert },
+            expiresAt: { timestampValue: ablauf }
+          }
+        },
+        updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: { exists: false }
+      }]
+    }, n.idToken);
+    var e = stimmen[s.id] || (stimmen[s.id] = { da: 0, weg: 0, meine: null });
+    e[wert]++;
+    e.meine = wert;
+    fuellePopup(box, s, marker);
+    zeichne();
+  } catch (err) {
+    var text = /permission/i.test(err.message)
+      ? 'Die Stimme wurde abgelehnt. Vielleicht hast du schon abgestimmt.'
+      : err.message;
+    alert('Hat nicht geklappt: ' + text);
+    fuellePopup(box, s, marker);
+  } finally {
+    stimmeLaeuft = false;
+  }
 }
 
 function fuellePopup(box, s, marker) {
@@ -519,12 +688,43 @@ function fuellePopup(box, s, marker) {
       if (marker.getPopup()) marker.getPopup().update();
     });
   }
+
+  var v = stimmen[s.id] || { da: 0, weg: 0, meine: null };
+  var z = document.createElement('div');
+  z.className = 'pop-k';
+  z.textContent = 'Stimmen: 👍 ' + v.da + '   👎 ' + v.weg;
+  box.appendChild(z);
+  var eigene = nutzer && s.uid && s.uid === nutzer.uid;
+  if (eigene) {
+    var e1 = document.createElement('div');
+    e1.className = 'pop-k';
+    e1.textContent = 'Das ist deine Meldung.';
+    box.appendChild(e1);
+  } else if (v.meine) {
+    var e2 = document.createElement('div');
+    e2.className = 'pop-k';
+    e2.textContent = 'Danke für deine Stimme: ' + (v.meine === 'da' ? '👍 stimmt noch' : '👎 nicht mehr da');
+    box.appendChild(e2);
+  } else {
+    var reihe = document.createElement('div');
+    reihe.className = 'pop-v';
+    var b1 = document.createElement('button');
+    b1.type = 'button';
+    b1.textContent = '👍 Stimmt noch';
+    b1.addEventListener('click', function () { stimme(s, 'da', box, marker); });
+    var b2 = document.createElement('button');
+    b2.type = 'button';
+    b2.textContent = '👎 Nicht mehr da';
+    b2.addEventListener('click', function () { stimme(s, 'weg', box, marker); });
+    reihe.appendChild(b1);
+    reihe.appendChild(b2);
+    box.appendChild(reihe);
+  }
   if (marker.getPopup()) marker.getPopup().update();
 }
 
 function zeichne() {
-  var jetzt = Date.now();
-  var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
+  var aktive = aktiveListe();
   var n = aktive.length;
   kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
   var sig = aktive.map(function (s) { return s.id; }).join(',');
@@ -558,6 +758,15 @@ function holePosition() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
     );
   });
+}
+
+function starteWatch() {
+  if (watchId !== null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(
+    function (p) { zeigeIch(p.coords.latitude, p.coords.longitude); },
+    function () {},
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 }
+  );
 }
 
 async function zumStandort() {
@@ -624,13 +833,11 @@ function scanZeichne() {
     return;
   }
 
-  var jetzt = Date.now();
   var anzahl = {};
   KATEGORIE_REIHENFOLGE.forEach(function (k) { anzahl[k] = 0; });
   var gesamt = 0;
   var naechste = null;
-  sichtungen.forEach(function (s) {
-    if (s.ablaufMs <= jetzt) return;
+  aktiveListe().forEach(function (s) {
     var ab = abstandM(meinPos.lat, meinPos.lng, s.lat, s.lng);
     if (ab <= r) {
       gesamt++;
@@ -652,6 +859,7 @@ function scanZeichne() {
 
 function geheZu(s) {
   scanSchliessen();
+  warnSchliessen();
   var m = markerNachId[s.id];
   map.setView([s.lat, s.lng], 17);
   if (m) m.openPopup();
@@ -660,11 +868,9 @@ function geheZu(s) {
 function baueListe() {
   if (!scanAktiv || !meinPos) return;
   var r = (Number(scanRegler.value) || 0) / 2;
-  var jetzt = Date.now();
   var items = [];
   if (r > 0) {
-    sichtungen.forEach(function (s) {
-      if (s.ablaufMs <= jetzt) return;
+    aktiveListe().forEach(function (s) {
       var ab = abstandM(meinPos.lat, meinPos.lng, s.lat, s.lng);
       if (ab <= r) items.push({ s: s, ab: ab });
     });
@@ -712,6 +918,7 @@ function scanPasseKarteAn() {
 }
 
 async function scanOeffnen() {
+  warnSchliessen();
   scanAktiv = true;
   scanBtn.classList.add('an');
   scanBox.hidden = false;
@@ -741,6 +948,122 @@ scanBtn.addEventListener('click', function () {
 document.getElementById('scanZu').addEventListener('click', scanSchliessen);
 scanRegler.addEventListener('input', scanUpdate);
 scanRegler.addEventListener('change', scanPasseKarteAn);
+
+/* ---------- Warnung in der Nähe ---------- */
+function warnSpeichern() {
+  try { localStorage.setItem('blau_warn', JSON.stringify(warnEinst)); } catch (e) {}
+}
+
+function warnZeichne() {
+  warnBtn.classList.toggle('aktiv', warnEinst.an);
+  warnAnAus.textContent = warnEinst.an ? '🔔 Warnung ist AN' : '🔕 Warnung ist AUS';
+  warnAnAus.classList.toggle('on', warnEinst.an);
+  warnWert.textContent = 'Größe: ' + formatM(warnEinst.d);
+  warnRadiusText.textContent = 'Radius ' + formatM(warnEinst.d / 2) + ' in jede Richtung um dich';
+  if (warnOffen && meinPos) {
+    var r = warnEinst.d / 2;
+    if (!warnKreis) {
+      warnKreis = L.circle([meinPos.lat, meinPos.lng], {
+        radius: r, color: '#ff8a00', weight: 2, dashArray: '6 6', fillColor: '#ff8a00', fillOpacity: 0.1, interactive: false
+      }).addTo(map);
+    } else {
+      warnKreis.setLatLng([meinPos.lat, meinPos.lng]);
+      warnKreis.setRadius(r);
+    }
+  } else if (warnKreis) {
+    map.removeLayer(warnKreis);
+    warnKreis = null;
+  }
+}
+
+function warnPasseKarteAn() {
+  if (warnKreis) {
+    map.fitBounds(warnKreis.getBounds(), {
+      paddingTopLeft: [30, 90],
+      paddingBottomRight: [30, 260],
+      maxZoom: 17
+    });
+  }
+}
+
+async function warnOeffnen() {
+  scanSchliessen();
+  warnOffen = true;
+  warnBox.hidden = false;
+  warnZeichne();
+  try {
+    var c = await holePosition();
+    zeigeIch(c.latitude, c.longitude);
+  } catch (e) {
+    if (!meinPos) alert(e.message);
+  }
+  if (!warnOffen) return;
+  warnZeichne();
+  warnPasseKarteAn();
+}
+
+function warnSchliessen() {
+  warnOffen = false;
+  warnBox.hidden = true;
+  warnZeichne();
+}
+
+function pruefeWarnung() {
+  var aktive = aktiveListe();
+  if (ersterLauf) {
+    aktive.forEach(function (s) { gesehen[s.id] = true; });
+    ersterLauf = false;
+    return;
+  }
+  var neu = [];
+  aktive.forEach(function (s) {
+    if (gesehen[s.id]) return;
+    gesehen[s.id] = true;
+    if (!warnEinst.an || !meinPos || !nutzer || s.uid === nutzer.uid) return;
+    var ab = abstandM(meinPos.lat, meinPos.lng, s.lat, s.lng);
+    if (ab <= warnEinst.d / 2) neu.push({ s: s, ab: ab });
+  });
+  if (neu.length === 0) return;
+  neu.sort(function (a, b) { return a.ab - b.ab; });
+  zeigeBanner(neu);
+}
+
+function zeigeBanner(neu) {
+  var e = neu[0];
+  var k = KATEGORIEN[e.s.farbe];
+  warnBanner.textContent = neu.length === 1
+    ? '🔔 Neu: ' + k.emoji + ' ' + k.kurz + ' · ' + formatM(e.ab) + ' entfernt (antippen)'
+    : '🔔 ' + neu.length + ' neue Meldungen · die nächste ' + formatM(e.ab) + ' entfernt (antippen)';
+  bannerZiel = e.s;
+  warnBanner.hidden = false;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(function () { warnBanner.hidden = true; }, 20000);
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (err) {}
+}
+
+warnBanner.addEventListener('click', function () {
+  warnBanner.hidden = true;
+  if (bannerZiel) geheZu(bannerZiel);
+});
+warnBtn.addEventListener('click', function () {
+  if (warnOffen) warnSchliessen(); else warnOeffnen();
+});
+document.getElementById('warnZu').addEventListener('click', warnSchliessen);
+warnAnAus.addEventListener('click', function () {
+  warnEinst.an = !warnEinst.an;
+  warnSpeichern();
+  if (warnEinst.an) {
+    starteWatch();
+    holePosition().then(function (c) { zeigeIch(c.latitude, c.longitude); }).catch(function (e) { if (!meinPos) alert(e.message); });
+  }
+  warnZeichne();
+});
+warnRegler.addEventListener('input', function () {
+  warnEinst.d = Number(warnRegler.value) || 1000;
+  warnSpeichern();
+  warnZeichne();
+});
+warnRegler.addEventListener('change', warnPasseKarteAn);
 
 /* ---------- Melden ---------- */
 function restCooldown() {
@@ -828,6 +1151,7 @@ async function senden() {
     await post(DOCS + ':commit', { writes: writes }, n.idToken);
 
     if (fotoDaten) fotoCache[id] = fotoDaten;
+    gesehen[id] = true;
     letzteMeldung = Date.now();
     try { localStorage.setItem('blau_letzte', String(letzteMeldung)); } catch (e) {}
     sendet = false;
@@ -854,15 +1178,17 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nMit dem Knopf 🎯 kannst du prüfen, wie viele Meldungen in einem Umkreis um deinen Standort liegen. Tippe in der Liste auf eine Meldung, um zu ihr zu springen.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher.\n\n🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */
 knopfUpdate();
+warnZeichne();
 laden();
 setInterval(laden, 10000);
 setInterval(zeichne, 15000);
 setInterval(knopfUpdate, 1000);
+if (warnEinst.an) starteWatch();
 holePosition().then(function (c) {
   zeigeIch(c.latitude, c.longitude);
   map.setView([c.latitude, c.longitude], 13);

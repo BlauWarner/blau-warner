@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blau-Melder">
+<meta name="theme-color" content="#1E6FFF">
+<title>Blau-Melder</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#map{position:absolute;top:0;left:0;right:0;bottom:0}
+.overlay{position:absolute;z-index:2000}
+#kopf{top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1a3a8a;font-weight:600;font-size:15px;padding:10px 18px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+#fehler{top:calc(env(safe-area-inset-top,0px) + 62px);left:16px;right:16px;background:#ffe3e3;color:#a40000;font-size:13px;padding:10px;border-radius:12px}
+.rund{width:52px;height:52px;border-radius:50%;background:#fff;border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
+#standort{bottom:calc(env(safe-area-inset-bottom,0px) + 150px)}
+#info{bottom:calc(env(safe-area-inset-bottom,0px) + 214px);font-weight:700;color:#1a3a8a;font-size:20px}
+#unten{left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);display:flex;flex-direction:column;align-items:center}
+#melden{width:100%;max-width:520px;background:#1E6FFF;color:#fff;border:0;border-radius:18px;padding:18px;font-size:18px;font-weight:700;box-shadow:0 4px 12px rgba(30,111,255,.45)}
+#melden:disabled{background:#8fb4ff}
+#hinweis{margin-top:8px;font-size:12px;color:#333;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:10px;text-align:center}
+.blau{width:22px;height:22px;border-radius:50%;background:#1E6FFF;border:3px solid #fff;box-shadow:0 0 0 2px #1E6FFF55,0 2px 6px #0006}
+.ich{width:16px;height:16px;border-radius:50%;background:#34a853;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="kopf" class="overlay">Lade …</div>
+<div id="fehler" class="overlay" hidden></div>
+<button id="info" class="overlay rund" aria-label="Info">i</button>
+<button id="standort" class="overlay rund" aria-label="Mein Standort">📍</button>
+<div id="unten" class="overlay">
+  <button id="melden" disabled>Verbinde …</button>
+  <div id="hinweis">Deine Meldung ist 30 Minuten für alle sichtbar.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var API_KEY = 'AIzaSyDxsdA93SDErcNqwhE0VfiHo91p_Gh5u5c';
+var PROJECT_ID = 'blau-melder';
+var GUELTIGKEIT_MINUTEN = 30;
+var COOLDOWN_SEKUNDEN = 60;
+
+var DB = 'projects/' + PROJECT_ID + '/databases/(default)/documents';
+var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
+
+var kopf = document.getElementById('kopf');
+var fehlerBox = document.getElementById('fehler');
+var btn = document.getElementById('melden');
+
+var nutzer = null;
+var nutzerPromise = null;
+var sichtungen = [];
+var bereit = false;
+var sendet = false;
+var letzteSig = '';
+var letzteMeldung = 0;
+try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
+
+/* ---------- Karte ---------- */
+var map = L.map('map', { zoomControl: false }).setView([51.1657, 10.4515], 6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+var gruppe = L.layerGroup().addTo(map);
+var ichMarker = null;
+var blauIcon = L.divIcon({ className: '', html: '<div class="blau"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+var ichIcon = L.divIcon({ className: '', html: '<div class="ich"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+
+function zeigeIch(lat, lng) {
+  if (ichMarker) { ichMarker.setLatLng([lat, lng]); }
+  else { ichMarker = L.marker([lat, lng], { icon: ichIcon, interactive: false, keyboard: false }).addTo(map); }
+}
+
+/* ---------- Hilfsfunktionen ---------- */
+function zeigeFehler(text) {
+  if (text) { fehlerBox.textContent = text; fehlerBox.hidden = false; }
+  else { fehlerBox.hidden = true; }
+}
+
+async function post(url, body, token) {
+  var headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  var res = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) });
+  var data = await res.json();
+  var fehler = data && (data.error || (data[0] && data[0].error));
+  if (!res.ok || fehler) {
+    throw new Error((fehler && fehler.message) || ('Fehler ' + res.status));
+  }
+  return data;
+}
+
+function zahl(v) { return Number(v.doubleValue !== undefined ? v.doubleValue : v.integerValue); }
+function zeit(s) { return Date.parse(s.replace(/(\.\d{3})\d+Z$/, '$1Z')); }
+function zufallsId() {
+  var z = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  var s = '';
+  for (var i = 0; i < 20; i++) s += z[Math.floor(Math.random() * z.length)];
+  return s;
+}
+
+/* ---------- Anonyme Anmeldung ---------- */
+async function ladeNutzer() {
+  var refresh = null;
+  try { refresh = localStorage.getItem('blau_refresh'); } catch (e) {}
+  if (refresh) {
+    try {
+      var res = await fetch('https://securetoken.googleapis.com/v1/token?key=' + API_KEY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(refresh)
+      });
+      var d = await res.json();
+      if (res.ok && d.id_token) {
+        nutzer = { idToken: d.id_token, uid: d.user_id, ablaufMs: Date.now() + Number(d.expires_in) * 1000 };
+        if (d.refresh_token) { try { localStorage.setItem('blau_refresh', d.refresh_token); } catch (e) {} }
+        return nutzer;
+      }
+    } catch (e) {}
+  }
+  var n = await post('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API_KEY, { returnSecureToken: true });
+  nutzer = { idToken: n.idToken, uid: n.localId, ablaufMs: Date.now() + Number(n.expiresIn) * 1000 };
+  try { localStorage.setItem('blau_refresh', n.refreshToken); } catch (e) {}
+  return nutzer;
+}
+
+function holeNutzer() {
+  if (nutzer && Date.now() < nutzer.ablaufMs - 120000) return Promise.resolve(nutzer);
+  if (!nutzerPromise) {
+    nutzerPromise = ladeNutzer().finally(function () { nutzerPromise = null; });
+  }
+  return nutzerPromise;
+}
+
+/* ---------- Meldungen laden und zeichnen ---------- */
+async function laden() {
+  try {
+    var n = await holeNutzer();
+    var daten = await post(DOCS + ':runQuery', {
+      structuredQuery: {
+        from: [{ collectionId: 'sichtungen' }],
+        where: { fieldFilter: { field: { fieldPath: 'expiresAt' }, op: 'GREATER_THAN', value: { timestampValue: new Date().toISOString() } } },
+        orderBy: [{ field: { fieldPath: 'expiresAt' }, direction: 'DESCENDING' }],
+        limit: 500
+      }
+    }, n.idToken);
+    sichtungen = (Array.isArray(daten) ? daten : [])
+      .filter(function (z) { return z.document && z.document.fields; })
+      .map(function (z) {
+        var f = z.document.fields;
+        return {
+          id: z.document.name.split('/').pop(),
+          lat: zahl(f.lat),
+          lng: zahl(f.lng),
+          ablaufMs: zeit(f.expiresAt.timestampValue)
+        };
+      });
+    bereit = true;
+    zeigeFehler(null);
+    zeichne();
+    knopfUpdate();
+  } catch (e) {
+    zeigeFehler('Verbindungsproblem: ' + e.message);
+  }
+}
+
+function zeichne() {
+  var jetzt = Date.now();
+  var aktive = sichtungen.filter(function (s) { return s.ablaufMs > jetzt; });
+  var n = aktive.length;
+  kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
+  var sig = aktive.map(function (s) { return s.id; }).join(',');
+  if (sig === letzteSig) return;
+  letzteSig = sig;
+  gruppe.clearLayers();
+  aktive.forEach(function (s) {
+    var m = L.marker([s.lat, s.lng], { icon: blauIcon });
+    m.bindPopup(function () {
+      var rest = Math.max(1, Math.ceil((s.ablaufMs - Date.now()) / 60000));
+      return 'Hier wurde etwas Blaues gesehen 💙<br>Noch ca. ' + rest + ' Min. sichtbar';
+    });
+    m.addTo(gruppe);
+  });
+}
+
+/* ---------- Standort ---------- */
+function holePosition() {
+  return new Promise(function (ok, nein) {
+    if (!navigator.geolocation) { nein(new Error('Dein Gerät kann den Standort nicht bestimmen.')); return; }
+    navigator.geolocation.getCurrentPosition(
+      function (p) { ok(p.coords); },
+      function (e) {
+        nein(new Error(e.code === 1
+          ? 'Standortzugriff nicht erlaubt. Bitte erlaube ihn in den Einstellungen deines Browsers für diese Seite.'
+          : 'Dein Standort konnte nicht ermittelt werden.'));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+    );
+  });
+}
+
+async function zumStandort() {
+  try {
+    var c = await holePosition();
+    zeigeIch(c.latitude, c.longitude);
+    map.setView([c.latitude, c.longitude], 14);
+  } catch (e) { alert(e.message); }
+}
+
+/* ---------- Knopf ---------- */
+function restCooldown() {
+  return Math.max(0, Math.ceil((letzteMeldung + COOLDOWN_SEKUNDEN * 1000 - Date.now()) / 1000));
+}
+
+function knopfUpdate() {
+  var r = restCooldown();
+  btn.disabled = sendet || r > 0 || !bereit;
+  if (sendet) btn.textContent = 'Sende …';
+  else if (!bereit) btn.textContent = 'Verbinde …';
+  else if (r > 0) btn.textContent = 'Bitte warten (' + r + ' s)';
+  else btn.textContent = '💙 Ich sehe etwas Blaues';
+}
+
+async function melden() {
+  if (sendet || restCooldown() > 0 || !bereit) return;
+  sendet = true;
+  knopfUpdate();
+  try {
+    var c = await holePosition();
+    zeigeIch(c.latitude, c.longitude);
+    var n = await holeNutzer();
+    var ablauf = new Date(Date.now() + GUELTIGKEIT_MINUTEN * 60 * 1000).toISOString();
+    await post(DOCS + ':commit', {
+      writes: [{
+        update: {
+          name: DB + '/sichtungen/' + zufallsId(),
+          fields: {
+            lat: { doubleValue: c.latitude },
+            lng: { doubleValue: c.longitude },
+            expiresAt: { timestampValue: ablauf },
+            uid: { stringValue: n.uid }
+          }
+        },
+        updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: { exists: false }
+      }]
+    }, n.idToken);
+    letzteMeldung = Date.now();
+    try { localStorage.setItem('blau_letzte', String(letzteMeldung)); } catch (e) {}
+    map.setView([c.latitude, c.longitude], 14);
+    laden();
+  } catch (e) {
+    var text = /permission/i.test(e.message)
+      ? 'Die Meldung wurde abgelehnt. Meldungen sind nur in Deutschland möglich.'
+      : e.message;
+    alert('Hat nicht geklappt: ' + text);
+  } finally {
+    sendet = false;
+    knopfUpdate();
+  }
+}
+
+btn.addEventListener('click', melden);
+document.getElementById('standort').addEventListener('click', zumStandort);
+document.getElementById('info').addEventListener('click', function () {
+  alert('Blau-Melder\n\nWenn du den Knopf drückst, wird dein aktueller Standort mit Uhrzeit für alle Nutzer sichtbar gespeichert. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nKartendaten: © OpenStreetMap-Mitwirkende');
+});
+
+/* ---------- Start ---------- */
+laden();
+setInterval(laden, 10000);
+setInterval(zeichne, 15000);
+setInterval(knopfUpdate, 1000);
+holePosition().then(function (c) {
+  zeigeIch(c.latitude, c.longitude);
+  map.setView([c.latitude, c.longitude], 13);
+}).catch(function () {});
+</script>
+</body>
+</html>

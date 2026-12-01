@@ -7,9 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Blau-Melder">
 <meta name="theme-color" content="#1E6FFF">
- <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest"> 
+<link rel="manifest" href="manifest.webmanifest">
 <title>Blau-Melder</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -39,6 +39,8 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 #warnBanner{top:calc(env(safe-area-inset-top,0px) + 112px);left:0;right:0;margin:0 auto;width:calc(100% - 32px);max-width:520px;background:#ff8a00;color:#fff;border:0;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.35);text-align:center;z-index:2600}
 .rund{width:52px;height:52px;border-radius:50%;background:var(--solid);color:var(--titel);border:0;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.25);right:16px;padding:0}
 #modus{right:auto;left:16px;top:calc(env(safe-area-inset-top,0px) + 66px);width:44px;height:44px;font-size:20px}
+#zeitBtn{left:16px;top:calc(env(safe-area-inset-top,0px) + 118px);border:0;border-radius:20px;padding:9px 12px;background:var(--solid);color:var(--titel);font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#zeitBtn.aktiv{background:#1E6FFF;color:#fff}
 #standort{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
 #info{bottom:calc(env(safe-area-inset-bottom,0px) + 224px);font-weight:700;font-size:20px}
 #scanBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 288px)}
@@ -111,6 +113,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 
 <div id="kopf" class="overlay">Lade …</div>
 <button id="modus" class="overlay rund" aria-label="Dunkelmodus">🌙</button>
+<button id="zeitBtn" class="overlay" aria-label="Zeitfilter">⏱ 30 Min</button>
 <div id="fehler" class="overlay" hidden></div>
 <button id="warnBanner" class="overlay" hidden></button>
 <button id="warnBtn" class="overlay rund" aria-label="Warnung in der Nähe">🔔</button>
@@ -171,7 +174,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 <script>
 /* Hier kannst du Emojis, Farben und Namen ändern: */
 var KATEGORIEN = {
-  blau:  { name: 'Blaues',  emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
+  blau:  { name: 'Blaues',  emoji: 'Poliei🚨', farbe: '#1E6FFF', text: '#ffffff' },
   gruen: { name: 'Grünes',  emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
   gelb:  { name: 'Gelbes',  emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
 };
@@ -184,6 +187,8 @@ var COOLDOWN_SEKUNDEN = 60;
 var MAX_FOTO_ZEICHEN = 230000;
 /* Wie oft die App nach neuen Meldungen fragt (in Sekunden): */
 var ABFRAGE_SEKUNDEN = 30;
+/* Auswahl für den Zeitfilter (Minuten), das Größte ist "alle": */
+var ZEIT_STUFEN = [5, 15, 30];
 
 var DB = 'projects/' + PROJECT_ID + '/databases/(default)/documents';
 var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
@@ -218,6 +223,7 @@ var warnRadiusText = document.getElementById('warnRadius');
 var warnRegler = document.getElementById('warnRegler');
 var warnBanner = document.getElementById('warnBanner');
 var modusBtn = document.getElementById('modus');
+var zeitBtn = document.getElementById('zeitBtn');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -248,6 +254,7 @@ var ersterLauf = true;
 var bannerTimer = null;
 var bannerZiel = null;
 var watchId = null;
+var zeitFilter = ZEIT_STUFEN[ZEIT_STUFEN.length - 1];
 var letzteMeldung = 0;
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
 try {
@@ -255,6 +262,10 @@ try {
   if (ws && typeof ws.d === 'number') { warnEinst.an = !!ws.an; warnEinst.d = Math.min(5000, Math.max(100, ws.d)); }
 } catch (e) {}
 warnRegler.value = warnEinst.d;
+try {
+  var zf = Number(localStorage.getItem('blau_zeit'));
+  if (ZEIT_STUFEN.indexOf(zf) !== -1) zeitFilter = zf;
+} catch (e) {}
 
 /* ---------- Dunkelmodus ---------- */
 var dunkel = false;
@@ -279,6 +290,22 @@ modusBtn.addEventListener('click', function () {
   dunkelAnwenden();
 });
 dunkelAnwenden();
+
+/* ---------- Zeitfilter ---------- */
+function zeitBtnUpdate() {
+  var alle = zeitFilter === ZEIT_STUFEN[ZEIT_STUFEN.length - 1];
+  zeitBtn.textContent = '⏱ ' + zeitFilter + ' Min';
+  zeitBtn.classList.toggle('aktiv', !alle);
+}
+zeitBtn.addEventListener('click', function () {
+  var i = ZEIT_STUFEN.indexOf(zeitFilter);
+  zeitFilter = ZEIT_STUFEN[(i + 1) % ZEIT_STUFEN.length];
+  try { localStorage.setItem('blau_zeit', String(zeitFilter)); } catch (e) {}
+  zeitBtnUpdate();
+  listeSig = '';
+  zeichne();
+});
+zeitBtnUpdate();
 
 /* ---------- Knöpfe unten ---------- */
 var katKnoepfe = KATEGORIE_REIHENFOLGE.map(function (key) {
@@ -365,9 +392,15 @@ function istVersteckt(id) {
   var v = stimmen[id];
   return !!(v && v.weg >= 2 && v.weg > v.da);
 }
-function aktiveListe() {
+/* ohneZeit = true: Zeitfilter ignorieren (für die Warnung) */
+function aktiveListe(ohneZeit) {
   var jetzt = Date.now();
-  return sichtungen.filter(function (s) { return s.ablaufMs > jetzt && !istVersteckt(s.id); });
+  var maxAlter = zeitFilter * 60000;
+  return sichtungen.filter(function (s) {
+    if (s.ablaufMs <= jetzt || istVersteckt(s.id)) return false;
+    if (!ohneZeit && (jetzt - s.erstelltMs) > maxAlter) return false;
+    return true;
+  });
 }
 
 /* ---------- Anonyme Anmeldung ---------- */
@@ -779,7 +812,10 @@ function fuellePopup(box, s, marker) {
 function zeichne() {
   var aktive = aktiveListe();
   var n = aktive.length;
-  kopf.textContent = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
+  var alle = zeitFilter === ZEIT_STUFEN[ZEIT_STUFEN.length - 1];
+  var text = n === 0 ? 'Gerade keine Meldungen' : (n === 1 ? '1 aktive Meldung' : n + ' aktive Meldungen');
+  if (!alle) text += ' (letzte ' + zeitFilter + ' Min.)';
+  kopf.textContent = text;
   var sig = aktive.map(function (s) { return s.id; }).join(',');
   if (sig !== letzteSig) {
     letzteSig = sig;
@@ -1064,7 +1100,7 @@ function warnSchliessen() {
 }
 
 function pruefeWarnung() {
-  var aktive = aktiveListe();
+  var aktive = aktiveListe(true);
   if (ersterLauf) {
     aktive.forEach(function (s) { gesehen[s.id] = true; });
     ersterLauf = false;
@@ -1233,7 +1269,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen.\n\n🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen.\n\n⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */

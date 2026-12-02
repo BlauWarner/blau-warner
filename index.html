@@ -104,12 +104,14 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 .pop-g button{flex:1;min-width:90px;border:0;border-radius:10px;padding:8px 4px;font-size:12px;font-weight:700;background:#ffe3e3;color:#a40000}
 .pop-g button:disabled{opacity:.5}
 .dunkel .pop-g button{background:#4a2020;color:#ffb4b4}
-#willkommen{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5000}
-#willkommen .box{background:var(--solid);color:var(--text);border-radius:20px;max-width:440px;width:100%;max-height:100%;overflow:auto;padding:20px}
-#willkommen h2{margin:0 0 10px;font-size:22px;color:var(--titel)}
-#willkommen ul{margin:0 0 14px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--text3)}
-#willkommen li{margin-bottom:8px}
-#willkommen .gross{background:#1E6FFF}
+#willkommen,#infoBox{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5000}
+#willkommen .box,#infoBox .box{background:var(--solid);color:var(--text);border-radius:20px;max-width:440px;width:100%;max-height:100%;overflow:auto;padding:20px}
+#willkommen h2,#infoBox h2{margin:0 0 10px;font-size:22px;color:var(--titel)}
+#willkommen ul,#infoBox ul{margin:0 0 14px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--text3)}
+#willkommen li,#infoBox li{margin-bottom:8px}
+#willkommen .gross,#infoBox .gross{background:#1E6FFF}
+.rechts{font-size:14px;text-align:center;margin:0 0 14px;color:var(--text3)}
+.rechts a{color:var(--knopffg);font-weight:700}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -192,7 +194,22 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
       <li><b>Sicherheit zuerst:</b> Bedien die App nie beim Fahren. Halte dich immer an die Verkehrsregeln.</li>
       <li><b>Fair bleiben:</b> Melde nur, was du wirklich siehst. Falsche oder unpassende Meldungen kannst du mit 🚩 melden.</li>
     </ul>
+    <p class="rechts"><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>
     <button id="willkommenOk" class="gross" type="button">Verstanden, los geht's</button>
+  </div>
+</div>
+
+<div id="infoBox" class="overlay" hidden>
+  <div class="box">
+    <h2>Blau-Melder</h2>
+    <ul>
+      <li>Wenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.</li>
+      <li>Im Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen. Falsche oder unpassende Meldungen kannst du dort mit 🚩 melden.</li>
+      <li>⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.</li>
+      <li>Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende</li>
+    </ul>
+    <p class="rechts"><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>
+    <button id="infoOk" class="gross" type="button">Schließen</button>
   </div>
 </div>
 
@@ -251,6 +268,7 @@ var warnBanner = document.getElementById('warnBanner');
 var modusBtn = document.getElementById('modus');
 var zeitBtn = document.getElementById('zeitBtn');
 var willkommenBox = document.getElementById('willkommen');
+var infoBox = document.getElementById('infoBox');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -309,6 +327,17 @@ try {
 document.getElementById('willkommenOk').addEventListener('click', function () {
   try { localStorage.setItem('blau_ok', '1'); } catch (e) {}
   willkommenBox.hidden = true;
+});
+
+/* ---------- Info-Fenster ---------- */
+document.getElementById('info').addEventListener('click', function () {
+  infoBox.hidden = false;
+});
+document.getElementById('infoOk').addEventListener('click', function () {
+  infoBox.hidden = true;
+});
+infoBox.addEventListener('click', function (e) {
+  if (e.target === infoBox) infoBox.hidden = true;
 });
 
 /* ---------- Dunkelmodus ---------- */
@@ -1373,9 +1402,6 @@ sendeBtn.addEventListener('click', senden);
 abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
-document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen. Falsche oder unpassende Meldungen kannst du dort mit 🚩 melden.\n\n⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
-});
 
 /* ---------- Start ---------- */
 function ladenWennSichtbar() {

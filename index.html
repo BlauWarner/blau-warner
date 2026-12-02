@@ -204,7 +204,7 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
     <h2>Blau-Melder</h2>
     <ul>
       <li>Wenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.</li>
-      <li>Im Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen. Falsche oder unpassende Meldungen kannst du dort mit 🚩 melden.</li>
+      <li>Im Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen. Falsche oder unpassende Meldungen kannst du dort mit 🚩 melden. Wenn mehrere Nutzer dieselbe Meldung melden, verschwindet sie für alle.</li>
       <li>⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.</li>
       <li>Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende</li>
     </ul>
@@ -232,6 +232,8 @@ var MAX_FOTO_ZEICHEN = 230000;
 var ABFRAGE_SEKUNDEN = 30;
 /* Auswahl für den Zeitfilter (Minuten), das Größte ist "alle": */
 var ZEIT_STUFEN = [5, 15, 30];
+/* Ab so vielen 🚩-Berichten verschwindet eine Meldung für alle: */
+var BERICHT_SCHWELLE = 3;
 
 var DB = 'projects/' + PROJECT_ID + '/databases/(default)/documents';
 var DOCS = 'https://firestore.googleapis.com/v1/' + DB;
@@ -274,6 +276,7 @@ var nutzer = null;
 var nutzerPromise = null;
 var sichtungen = [];
 var stimmen = {};
+var berichte = {};
 var bereit = false;
 var sendet = false;
 var letzteSig = '';
@@ -463,7 +466,9 @@ function zufallsId() {
 
 function istVersteckt(id) {
   var v = stimmen[id];
-  return !!(v && v.weg >= 2 && v.weg > v.da);
+  if (v && v.weg >= 2 && v.weg > v.da) return true;
+  var b = berichte[id];
+  return !!(b && b >= BERICHT_SCHWELLE);
 }
 /* ohneZeit = true: Zeitfilter ignorieren (für die Warnung) */
 function aktiveListe(ohneZeit) {
@@ -647,7 +652,7 @@ datei.addEventListener('change', async function () {
 });
 document.getElementById('fotoWeg').addEventListener('click', fotoZuruecksetzen);
 
-/* ---------- Meldungen und Stimmen laden ---------- */
+/* ---------- Meldungen, Stimmen und Berichte laden ---------- */
 async function ladeStimmen(n) {
   try {
     var d = await post(DOCS + ':runQuery', {
@@ -676,6 +681,29 @@ async function ladeStimmen(n) {
   }
 }
 
+async function ladeBerichte(n) {
+  try {
+    var d = await post(DOCS + ':runQuery', {
+      structuredQuery: {
+        from: [{ collectionId: 'berichte' }],
+        where: { fieldFilter: { field: { fieldPath: 'expiresAt' }, op: 'GREATER_THAN', value: { timestampValue: new Date().toISOString() } } },
+        orderBy: [{ field: { fieldPath: 'expiresAt' }, direction: 'DESCENDING' }],
+        limit: 1000
+      }
+    }, n.idToken);
+    var m = {};
+    (Array.isArray(d) ? d : []).forEach(function (z) {
+      if (!z.document || !z.document.fields) return;
+      var sid = z.document.fields.sid && z.document.fields.sid.stringValue;
+      if (!sid) return;
+      m[sid] = (m[sid] || 0) + 1;
+    });
+    return m;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function laden() {
   if (ladeLaeuft) { ladeNochmal = true; return; }
   ladeLaeuft = true;
@@ -690,9 +718,12 @@ async function laden() {
       }
     }, n.idToken);
     var pV = ladeStimmen(n);
+    var pB = ladeBerichte(n);
     var daten = await pS;
     var st = await pV;
+    var be = await pB;
     if (st) stimmen = st;
+    if (be) berichte = be;
     sichtungen = (Array.isArray(daten) ? daten : [])
       .filter(function (z) { return z.document && z.document.fields; })
       .map(function (z) {
@@ -779,6 +810,7 @@ async function meldeMissbrauch(s, grund, box) {
   if (berichtLaeuft) return;
   berichtLaeuft = true;
   box.querySelectorAll('.pop-g button').forEach(function (b) { b.disabled = true; });
+  var neuGezaehlt = false;
   try {
     var n = await holeNutzer();
     await post(DOCS + ':commit', {
@@ -788,13 +820,15 @@ async function meldeMissbrauch(s, grund, box) {
           fields: {
             sid: { stringValue: s.id },
             uid: { stringValue: n.uid },
-            grund: { stringValue: grund }
+            grund: { stringValue: grund },
+            expiresAt: { timestampValue: new Date(s.ablaufMs).toISOString() }
           }
         },
         updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
         currentDocument: { exists: false }
       }]
     }, n.idToken);
+    neuGezaehlt = true;
   } catch (err) {
     /* Wenn du schon gemeldet hast, ist das in Ordnung. Alles andere zeigen wir an. */
     if (!/already exists|ALREADY_EXISTS/i.test(err.message)) {
@@ -807,11 +841,13 @@ async function meldeMissbrauch(s, grund, box) {
       return;
     }
   }
+  if (neuGezaehlt) berichte[s.id] = (berichte[s.id] || 0) + 1;
   gemeldet[s.id] = 1;
   try { localStorage.setItem('blau_gemeldet', JSON.stringify(gemeldet)); } catch (e) {}
   berichtLaeuft = false;
   map.closePopup();
   zeichne();
+  laden();
   alert('Danke! Die Meldung wurde gemeldet und wird dir nicht mehr angezeigt.');
 }
 

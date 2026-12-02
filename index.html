@@ -99,6 +99,17 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
 .pop-r{display:block;width:100%;margin-top:8px;border:0;border-radius:10px;padding:8px;font-size:13px;font-weight:700;background:#ffe3e3;color:#a40000}
 .pop-r:disabled{opacity:.5}
 .dunkel .pop-r{background:#4a2020;color:#ffb4b4}
+.pop-m{display:block;width:100%;margin-top:6px;border:0;background:none;color:var(--text2);font-size:12px;padding:6px;text-decoration:underline}
+.pop-g{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pop-g button{flex:1;min-width:90px;border:0;border-radius:10px;padding:8px 4px;font-size:12px;font-weight:700;background:#ffe3e3;color:#a40000}
+.pop-g button:disabled{opacity:.5}
+.dunkel .pop-g button{background:#4a2020;color:#ffb4b4}
+#willkommen{top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5000}
+#willkommen .box{background:var(--solid);color:var(--text);border-radius:20px;max-width:440px;width:100%;max-height:100%;overflow:auto;padding:20px}
+#willkommen h2{margin:0 0 10px;font-size:22px;color:var(--titel)}
+#willkommen ul{margin:0 0 14px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--text3)}
+#willkommen li{margin-bottom:8px}
+#willkommen .gross{background:#1E6FFF}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -170,13 +181,28 @@ html,body{height:100%;margin:0;padding:0;font-family:-apple-system,BlinkMacSyste
   </div>
 </div>
 
+<div id="willkommen" class="overlay" hidden>
+  <div class="box">
+    <h2>Willkommen bei Blau-Melder 👋</h2>
+    <ul>
+      <li><b>So funktioniert's:</b> Du siehst auf der Karte, was andere gemeldet haben. Wenn du einen Knopf drückst, wird dein <b>aktueller Standort</b> mit Uhrzeit für <b>alle</b> sichtbar. Nach 30 Minuten verschwindet die Meldung.</li>
+      <li><b>Anonym:</b> Du brauchst kein Konto. Deine Meldung ist nur mit einer zufälligen Nummer verknüpft, nicht mit deinem Namen.</li>
+      <li><b>Fotos sind freiwillig.</b> Bitte keine Personen, Gesichter oder Kennzeichen fotografieren.</li>
+      <li><b>Keine Garantie:</b> Meldungen können falsch oder schon veraltet sein. Verlass dich nicht blind darauf.</li>
+      <li><b>Sicherheit zuerst:</b> Bedien die App nie beim Fahren. Halte dich immer an die Verkehrsregeln.</li>
+      <li><b>Fair bleiben:</b> Melde nur, was du wirklich siehst. Falsche oder unpassende Meldungen kannst du mit 🚩 melden.</li>
+    </ul>
+    <button id="willkommenOk" class="gross" type="button">Verstanden, los geht's</button>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 /* Hier kannst du Emojis, Farben und Namen ändern: */
 var KATEGORIEN = {
-  blau:  { name: 'Blaues',  emoji: 'Poliei🚨', farbe: '#1E6FFF', text: '#ffffff' },
-  gruen: { name: 'Grünes',  emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
-  gelb:  { name: 'Gelbes',  emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
+  blau:  { name: 'Blaues',   emoji: 'Polizei🚨', farbe: '#1E6FFF', text: '#ffffff' },
+  gruen: { name: 'Grünes',   emoji: 'Ordnungsamt🚨', farbe: '#2e9e4f', text: '#ffffff' },
+  gelb:  { name: 'Gelbes',   emoji: 'Zivil🚨', farbe: '#f5b800', text: '#3a2f00' }
 };
 var KATEGORIE_REIHENFOLGE = ['blau', 'gruen', 'gelb'];
 
@@ -224,6 +250,7 @@ var warnRegler = document.getElementById('warnRegler');
 var warnBanner = document.getElementById('warnBanner');
 var modusBtn = document.getElementById('modus');
 var zeitBtn = document.getElementById('zeitBtn');
+var willkommenBox = document.getElementById('willkommen');
 
 var nutzer = null;
 var nutzerPromise = null;
@@ -244,6 +271,7 @@ var markerNachId = {};
 var listeSig = '';
 var stimmeLaeuft = false;
 var zieheZurueck = false;
+var berichtLaeuft = false;
 var ladeLaeuft = false;
 var ladeNochmal = false;
 var warnOffen = false;
@@ -256,7 +284,12 @@ var bannerZiel = null;
 var watchId = null;
 var zeitFilter = ZEIT_STUFEN[ZEIT_STUFEN.length - 1];
 var letzteMeldung = 0;
+var gemeldet = {};
 try { letzteMeldung = Number(localStorage.getItem('blau_letzte')) || 0; } catch (e) {}
+try {
+  var gm = JSON.parse(localStorage.getItem('blau_gemeldet') || '{}');
+  if (gm && typeof gm === 'object') gemeldet = gm;
+} catch (e) {}
 try {
   var ws = JSON.parse(localStorage.getItem('blau_warn') || 'null');
   if (ws && typeof ws.d === 'number') { warnEinst.an = !!ws.an; warnEinst.d = Math.min(5000, Math.max(100, ws.d)); }
@@ -266,6 +299,17 @@ try {
   var zf = Number(localStorage.getItem('blau_zeit'));
   if (ZEIT_STUFEN.indexOf(zf) !== -1) zeitFilter = zf;
 } catch (e) {}
+
+/* ---------- Willkommens-Fenster ---------- */
+(function () {
+  var ok = false;
+  try { ok = localStorage.getItem('blau_ok') === '1'; } catch (e) {}
+  if (!ok) willkommenBox.hidden = false;
+})();
+document.getElementById('willkommenOk').addEventListener('click', function () {
+  try { localStorage.setItem('blau_ok', '1'); } catch (e) {}
+  willkommenBox.hidden = true;
+});
 
 /* ---------- Dunkelmodus ---------- */
 var dunkel = false;
@@ -397,7 +441,7 @@ function aktiveListe(ohneZeit) {
   var jetzt = Date.now();
   var maxAlter = zeitFilter * 60000;
   return sichtungen.filter(function (s) {
-    if (s.ablaufMs <= jetzt || istVersteckt(s.id)) return false;
+    if (s.ablaufMs <= jetzt || istVersteckt(s.id) || gemeldet[s.id]) return false;
     if (!ohneZeit && (jetzt - s.erstelltMs) > maxAlter) return false;
     return true;
   });
@@ -701,6 +745,47 @@ async function stimme(s, wert, box, marker) {
   }
 }
 
+/* ---------- Meldung melden (Missbrauch) ---------- */
+async function meldeMissbrauch(s, grund, box) {
+  if (berichtLaeuft) return;
+  berichtLaeuft = true;
+  box.querySelectorAll('.pop-g button').forEach(function (b) { b.disabled = true; });
+  try {
+    var n = await holeNutzer();
+    await post(DOCS + ':commit', {
+      writes: [{
+        update: {
+          name: DB + '/berichte/' + s.id + '_' + n.uid,
+          fields: {
+            sid: { stringValue: s.id },
+            uid: { stringValue: n.uid },
+            grund: { stringValue: grund }
+          }
+        },
+        updateTransforms: [{ fieldPath: 'erstelltAm', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: { exists: false }
+      }]
+    }, n.idToken);
+  } catch (err) {
+    /* Wenn du schon gemeldet hast, ist das in Ordnung. Alles andere zeigen wir an. */
+    if (!/already exists|ALREADY_EXISTS/i.test(err.message)) {
+      var text = /permission/i.test(err.message)
+        ? 'Das Melden wurde abgelehnt. Wurden die neuen Firebase-Regeln veröffentlicht?'
+        : err.message;
+      alert('Hat nicht geklappt: ' + text);
+      box.querySelectorAll('.pop-g button').forEach(function (b) { b.disabled = false; });
+      berichtLaeuft = false;
+      return;
+    }
+  }
+  gemeldet[s.id] = 1;
+  try { localStorage.setItem('blau_gemeldet', JSON.stringify(gemeldet)); } catch (e) {}
+  berichtLaeuft = false;
+  map.closePopup();
+  zeichne();
+  alert('Danke! Die Meldung wurde gemeldet und wird dir nicht mehr angezeigt.');
+}
+
 /* ---------- Eigene Meldung zurückziehen ---------- */
 async function zurueckziehen(s, btn) {
   if (zieheZurueck) return;
@@ -786,25 +871,45 @@ function fuellePopup(box, s, marker) {
     rb.textContent = '↩️ Meldung zurückziehen';
     rb.addEventListener('click', function () { zurueckziehen(s, rb); });
     box.appendChild(rb);
-  } else if (v.meine) {
-    var e2 = document.createElement('div');
-    e2.className = 'pop-k';
-    e2.textContent = 'Danke für deine Stimme: ' + (v.meine === 'da' ? '👍 stimmt noch' : '👎 nicht mehr da');
-    box.appendChild(e2);
   } else {
-    var reihe = document.createElement('div');
-    reihe.className = 'pop-v';
-    var b1 = document.createElement('button');
-    b1.type = 'button';
-    b1.textContent = '👍 Stimmt noch';
-    b1.addEventListener('click', function () { stimme(s, 'da', box, marker); });
-    var b2 = document.createElement('button');
-    b2.type = 'button';
-    b2.textContent = '👎 Nicht mehr da';
-    b2.addEventListener('click', function () { stimme(s, 'weg', box, marker); });
-    reihe.appendChild(b1);
-    reihe.appendChild(b2);
-    box.appendChild(reihe);
+    if (v.meine) {
+      var e2 = document.createElement('div');
+      e2.className = 'pop-k';
+      e2.textContent = 'Danke für deine Stimme: ' + (v.meine === 'da' ? '👍 stimmt noch' : '👎 nicht mehr da');
+      box.appendChild(e2);
+    } else {
+      var reihe = document.createElement('div');
+      reihe.className = 'pop-v';
+      var b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.textContent = '👍 Stimmt noch';
+      b1.addEventListener('click', function () { stimme(s, 'da', box, marker); });
+      var b2 = document.createElement('button');
+      b2.type = 'button';
+      b2.textContent = '👎 Nicht mehr da';
+      b2.addEventListener('click', function () { stimme(s, 'weg', box, marker); });
+      reihe.appendChild(b1);
+      reihe.appendChild(b2);
+      box.appendChild(reihe);
+    }
+    var mb = document.createElement('button');
+    mb.type = 'button';
+    mb.className = 'pop-m';
+    mb.textContent = '🚩 Diese Meldung melden';
+    mb.addEventListener('click', function () {
+      var gr = document.createElement('div');
+      gr.className = 'pop-g';
+      [['foto', 'Foto unpassend'], ['falsch', 'Falsch / Spam'], ['sonstiges', 'Sonstiges']].forEach(function (g) {
+        var gb = document.createElement('button');
+        gb.type = 'button';
+        gb.textContent = g[1];
+        gb.addEventListener('click', function () { meldeMissbrauch(s, g[0], box); });
+        gr.appendChild(gb);
+      });
+      mb.replaceWith(gr);
+      if (marker.getPopup()) marker.getPopup().update();
+    });
+    box.appendChild(mb);
   }
   if (marker.getPopup()) marker.getPopup().update();
 }
@@ -1269,7 +1374,7 @@ abbrechenBtn.addEventListener('click', schliesseSheet);
 sheet.addEventListener('click', function (e) { if (e.target === sheet) schliesseSheet(); });
 document.getElementById('standort').addEventListener('click', zumStandort);
 document.getElementById('info').addEventListener('click', function () {
-  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen.\n\n⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
+  alert('Blau-Melder\n\nWenn du einen der Knöpfe drückst, wird dein aktueller Standort mit Uhrzeit und Farbe für alle Nutzer sichtbar gespeichert. Optional kannst du ein Foto hinzufügen, das angezeigt wird, wenn jemand auf deinen Punkt tippt. Nach 30 Minuten wird die Meldung nicht mehr angezeigt. Ein Konto ist nicht nötig, deine Meldung ist mit einer anonymen Nummer verknüpft.\n\nIm Fenster eines Punktes kannst du mit 👍 oder 👎 abstimmen, ob die Meldung noch stimmt. Wenn mehrere Leute 👎 drücken, verschwindet der Punkt früher. Deine eigene Meldung kannst du dort mit dem roten Knopf zurückziehen. Falsche oder unpassende Meldungen kannst du dort mit 🚩 melden.\n\n⏱ oben links zeigt nur Meldungen der letzten 5, 15 oder 30 Minuten. 🎯 prüft, wie viele Meldungen in einem Umkreis um dich liegen. 🔔 warnt dich, wenn in deiner Nähe etwas Neues gemeldet wird (nur solange die App offen ist). 🌙 schaltet den Dunkelmodus um.\n\nKartendaten und Ortssuche: © OpenStreetMap-Mitwirkende');
 });
 
 /* ---------- Start ---------- */
